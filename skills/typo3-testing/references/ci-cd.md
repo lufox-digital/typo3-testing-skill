@@ -262,9 +262,12 @@ an argument; with them it is a measurement, and no dependency cap is needed.
 
 **Composer 2.9 blocks versions under a security advisory.** A local probe that
 installs an old version on purpose (TYPO3 12.4 packages with known advisories)
-needs `composer update --no-security-blocking` or the matching install flag, in
-the throwaway copy only, never in a project's CI. [unit-testing.md](unit-testing.md#exercising-a-psr-15-middleware-without-an-instance)
-sets `policy.advisories.block` in a scratch `composer.json` instead.
+needs `composer update --no-security-blocking` (Composer 2.9.2 or later;
+`composer install` accepts the flag from 2.9.3), in the throwaway copy only,
+never in a project's CI. Older 2.9 releases reject the flag; set
+`"audit": {"block-insecure": false}` under `config` in the scratch
+`composer.json` instead. [unit-testing.md](unit-testing.md#exercising-a-psr-15-middleware-without-an-instance)
+sets `policy.advisories.block`, which Composer reads from 2.10.0.
 
 ### Caching Dependencies
 

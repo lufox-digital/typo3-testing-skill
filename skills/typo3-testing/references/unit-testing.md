@@ -1408,7 +1408,8 @@ the project's own:
 
 `policy.advisories.block` matters: Composer refuses every TYPO3 release under an
 open advisory, which in a throwaway probe blocks the install outright. Acceptable
-here and nowhere else.
+here and nowhere else. Composer reads `policy` from 2.10.0; on 2.9 use
+`"audit": { "block-insecure": false }` in the same `config` block.
 
 Then call `process()` with the real configuration:
 
