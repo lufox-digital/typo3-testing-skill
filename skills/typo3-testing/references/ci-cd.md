@@ -261,13 +261,10 @@ yields Symfony 7, where the same run is clean. Without the two numbers that is
 an argument; with them it is a measurement, and no dependency cap is needed.
 
 **Composer 2.9 blocks versions under a security advisory.** A local probe that
-has to install an old version on purpose, for example TYPO3 12.4 packages with
-known advisories, fails at the resolve ("security blocking"). Run it with
-`composer update --no-security-blocking` (or the matching `composer install`
-flag) in the throwaway copy only, never in a project's CI.
-[unit-testing.md](unit-testing.md#exercising-a-psr-15-middleware-without-an-instance)
-sets `policy.advisories.block` in a scratch project's `composer.json` for the
-same block.
+installs an old version on purpose (TYPO3 12.4 packages with known advisories)
+needs `composer update --no-security-blocking` or the matching install flag, in
+the throwaway copy only, never in a project's CI. [unit-testing.md](unit-testing.md#exercising-a-psr-15-middleware-without-an-instance)
+sets `policy.advisories.block` in a scratch `composer.json` instead.
 
 ### Caching Dependencies
 
