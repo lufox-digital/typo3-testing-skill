@@ -5,6 +5,9 @@
 
 **Status:** Accepted · 2026-12-02
 
+**Touches:** `skills/typo3-testing/assets/Build/Scripts/runTests.sh`,
+`skills/typo3-testing/references/ci-debugging.md`
+
 ## Decision
 
 Keep ordinary test output available as the default. Defer an automatic
