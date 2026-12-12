@@ -5,6 +5,10 @@
 
 Agent harness for the TYPO3 testing skill repository.
 
+**ADRs:** yes — [docs/decisions/](docs/decisions/)
+
+[Selecting PHPUnit failure evidence](docs/decisions/phpunit-failure-evidence.md)
+
 ## Repo Structure
 
 ```
