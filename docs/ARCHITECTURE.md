@@ -54,4 +54,4 @@ Git hooks (pre-commit, pre-push) and utility scripts for repository maintenance.
 
 ## Decision records
 
-- [Selecting PHPUnit failure evidence](decisions/phpunit-failure-evidence.md) (proposed)
+- [Selecting PHPUnit failure evidence](decisions/phpunit-failure-evidence.md) (accepted)

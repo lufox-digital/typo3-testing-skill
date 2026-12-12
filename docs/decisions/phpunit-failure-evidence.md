@@ -3,7 +3,7 @@
 
 # Selecting PHPUnit failure evidence
 
-**Status:** Proposed · 2026-12-02
+**Status:** Accepted · 2026-12-02
 
 ## Decision
 
