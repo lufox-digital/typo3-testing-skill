@@ -13,7 +13,7 @@ This document states what users of the typo3-testing skill can and cannot expect
 | Helper scripts | `skills/typo3-testing/scripts/setup-testing.sh`, `generate-test.sh`, `validate-setup.sh` | Yes. Bash, run by the user or the agent in the root of a TYPO3 extension. |
 | Checkpoints | `skills/typo3-testing/checkpoints.yaml` | Indirectly. Data for the assessment runner of `netresearch/automated-assessment-skill`, which runs the `command`/`script` entries in the assessed extension. |
 | Templates | `skills/typo3-testing/assets/` | Not in this repository. PHPUnit, PHPStan, Rector, Infection, Playwright, Docker and CI configuration, example tests and `Build/Scripts/runTests.sh`, which the user or `setup-testing.sh` copies into an extension. |
-| Repository tooling | `Build/Scripts/validate-skill.sh`, `Build/Scripts/check-plugin-version.sh`, `Build/hooks/`, `scripts/verify-harness.sh`, `tests/test_scripts.py` | Yes, for maintainers and CI only. |
+| Repository tooling | `Build/Scripts/validate-skill.sh`, `.pre-commit-config.yaml` (hooks installed by `.envrc`), `scripts/verify-harness.sh`, `tests/test_scripts.py` | Yes, for maintainers and CI only. |
 
 ## Security requirements
 
@@ -50,7 +50,7 @@ Boundary 1 lies between the helper scripts and the extension they work on: the c
 ### 3. Delivered content is the reviewed content
 
 - Releases are built by `.github/workflows/release.yml`, which calls the `netresearch/skill-repo-skill` release workflow with `id-token: write` and `attestations: write`. That workflow signs `SHA256SUMS.txt` keyless with Cosign and attests the release archives and checksums with `actions/attest-build-provenance`.
-- `Build/hooks/pre-push` (enabled by `.envrc` through `core.hooksPath`) runs `Build/Scripts/check-plugin-version.sh`, which refuses a push where a semver tag at `HEAD` disagrees with the version in `.claude-plugin/plugin.json`. The shared Skill Validation job checks that `plugin.json` and `.claude-plugin/plugin.json` agree.
+- The release workflow stops before it builds or publishes anything when the tag differs from the version in `.claude-plugin/plugin.json`. The shared Skill Validation job checks that `plugin.json` and `.claude-plugin/plugin.json` agree.
 - `.github/workflows/scorecard.yml` runs OpenSSF Scorecard on `main` and weekly.
 
 ### 4. Pull requests run automated checks
