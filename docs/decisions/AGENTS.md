@@ -3,6 +3,6 @@
 
 # Decision records
 
-[Selecting PHPUnit failure evidence](phpunit-failure-evidence.md) is proposed.
+[Selecting PHPUnit failure evidence](phpunit-failure-evidence.md) is accepted.
 The review criteria cover multiline diffs, failures outside the log tail,
 paired JUnit and console output, and missing XML.
