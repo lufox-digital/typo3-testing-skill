@@ -27,8 +27,7 @@ Agent harness for the TYPO3 testing skill repository.
 ├── evals/                            # Evaluation suite
 │   └── evals.json
 ├── Build/                            # Build tooling
-│   ├── Scripts/                      # Utility scripts
-│   └── hooks/                        # Git hooks (pre-commit, pre-push)
+│   └── Scripts/                      # Utility scripts
 ├── composer.json                     # Composer package (ai-agent-skill type)
 ├── docs/                             # Architecture, security and planning docs
 │   ├── ARCHITECTURE.md

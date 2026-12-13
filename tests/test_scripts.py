@@ -9,9 +9,7 @@ Covered:
   validate-setup.sh, run against a small TYPO3 extension layout;
 - the TT-105 and TT-106 script checkpoints in skills/typo3-testing/checkpoints.yaml,
   and a guard that no checkpoint uses the `expected:` field;
-- Build/Scripts/validate-skill.sh with the Build/hooks/pre-commit hook that
-  calls it, Build/Scripts/check-plugin-version.sh with the Build/hooks/pre-push
-  hook that calls it, and scripts/verify-harness.sh;
+- Build/Scripts/validate-skill.sh and scripts/verify-harness.sh;
 - the command lines the skills/typo3-testing/assets/Build/Scripts/runTests.sh
   template hands to the container binary, its exit code, and that it is clean
   under `shellcheck -S style` (skipped where shellcheck is not installed).
@@ -44,9 +42,6 @@ GENERATE = SKILL / "scripts" / "generate-test.sh"
 VALIDATE_SETUP = SKILL / "scripts" / "validate-setup.sh"
 CHECKPOINTS = SKILL / "checkpoints.yaml"
 VALIDATE_SKILL = ROOT / "Build" / "Scripts" / "validate-skill.sh"
-PRE_COMMIT = ROOT / "Build" / "hooks" / "pre-commit"
-CHECK_VERSION = ROOT / "Build" / "Scripts" / "check-plugin-version.sh"
-PRE_PUSH = ROOT / "Build" / "hooks" / "pre-push"
 VERIFY_HARNESS = ROOT / "scripts" / "verify-harness.sh"
 
 BASH = shutil.which("bash") or "/bin/bash"
@@ -698,69 +693,6 @@ class ValidateSkillTest(TempDirTestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("SKILL.md not found", result.stdout)
         self.assertIn("composer.json not found", result.stdout)
-
-    def test_pre_commit_hook_validates_the_repository_root(self) -> None:
-        self.skill_repo(body_lines=520)
-        for cmd in (["git", "init", "-q"], ["git", "add", "."]):
-            self.assertEqual(run(cmd, cwd=self.project).returncode, 0)
-        result = run([BASH, str(PRE_COMMIT)], cwd=self.project / "skills")
-        self.assertEqual(result.returncode, 1)
-        self.assertIn(f"Validating skill repository: {self.project}", result.stdout)
-        self.assertIn("(spec recommends under 500)", result.stdout)
-
-
-class CheckPluginVersionTest(TempDirTestCase):
-    def setUp(self) -> None:
-        super().setUp()
-        write(
-            self.project / ".claude-plugin" / "plugin.json",
-            '{"name": "demo", "version": "1.2.3"}\n',
-        )
-        for cmd in (
-            ["git", "init", "-q"],
-            ["git", "add", "."],
-            ["git", "commit", "-q", "-m", "init"],
-        ):
-            result = run(cmd, cwd=self.project)
-            self.assertEqual(result.returncode, 0, result.stderr)
-
-    def tag(self, name: str) -> None:
-        result = run(["git", "tag", name], cwd=self.project)
-        self.assertEqual(result.returncode, 0, result.stderr)
-
-    def check(self) -> subprocess.CompletedProcess[str]:
-        return run([BASH, str(CHECK_VERSION)], cwd=self.project)
-
-    def test_untagged_head_passes(self) -> None:
-        self.assertEqual(self.check().returncode, 0)
-
-    def test_matching_tag_passes(self) -> None:
-        self.tag("v1.2.3")
-        result = self.check()
-        self.assertEqual(result.returncode, 0, result.stderr)
-
-    def test_matching_tag_without_prefix_passes(self) -> None:
-        self.tag("1.2.3")
-        self.assertEqual(self.check().returncode, 0)
-
-    def test_mismatching_tag_fails(self) -> None:
-        self.tag("v1.2.4")
-        result = self.check()
-        self.assertEqual(result.returncode, 1)
-        self.assertIn(
-            "version (1.2.3) does not match any semver tag at HEAD", result.stderr
-        )
-        self.assertIn("1.2.4", result.stderr)
-
-    def test_non_semver_tag_is_ignored(self) -> None:
-        self.tag("release-candidate")
-        self.assertEqual(self.check().returncode, 0)
-
-    def test_pre_push_hook_runs_the_check(self) -> None:
-        self.tag("v2.0.0")
-        result = run([BASH, str(PRE_PUSH)], cwd=self.project)
-        self.assertEqual(result.returncode, 1)
-        self.assertIn("does not match any semver tag at HEAD", result.stderr)
 
 
 class VerifyHarnessTest(TempDirTestCase):
