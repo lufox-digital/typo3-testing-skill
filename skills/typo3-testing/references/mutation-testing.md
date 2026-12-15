@@ -237,7 +237,7 @@ Infection runs the configured PHPUnit suite **once, unmutated**, before applying
 2. **Functional tests included in the unit suite.** If `phpunit.xml` mixes unit and functional suites, Infection tries to boot a database it cannot reach during local mutation runs.
 3. **A test case that asserts nothing.** PHPUnit marks it *risky*, which most project configs tolerate -- but Infection does not run your `phpunit.xml`. It writes its own, under the configured `tmpDir` (`phpunitConfiguration.initial.infection.xml` -- with the `infection.json5` in `assets/` that is `.Build/infection/tmp/`), and that config is strict, so PHPUnit exits 1 and Infection aborts with `Project tests must be in a passing state before running Infection` while the same suite is green in CI. The usual source is a data provider whose expectation is an empty array over which the test loops: `'valid key' => ['ext1', []]` iterates zero times and asserts nothing. **Fix:** compare the whole result (`assertSame($expected, $actual)`) instead of searching it for expected entries -- that closes the real gap, since the "valid" cases were the ones testing nothing.
 
-**Rule of thumb:** before running `infection`, run the exact same command Infection will run (`testFrameworkOptions` from `infection.json5`) and confirm it is green. Fix flakes there, not in Infection's CI logs. Add `--fail-on-risky` to that rehearsal: without it the run passes locally and Infection still aborts, because its generated config is stricter than the project's.
+**Rule of thumb:** before running `infection`, run PHPUnit with the configuration Infection finds in `phpUnit.configDir` and with the extra arguments from `infection.json5`, for example `.Build/bin/phpunit -c Build/phpunit/phpunit.xml --fail-on-risky`, and confirm it is green. Fix flakes there, not in Infection's CI logs. Keep `--fail-on-risky` in that rehearsal: without it the run passes locally and Infection still aborts, because its generated config is stricter than the project's.
 
 **If your PHPUnit config points at a remote schema, Infection needs the network.** It validates the configuration it generates and keeps the `xsi:noNamespaceSchemaLocation` of the config it started from. With `https://schema.phpunit.de/<version>/phpunit.xsd` there, an offline machine dies in `XmlConfigurationManipulator` with `failed to load external entity` before the first mutant, and a green CI job says nothing about the local failure. The `UnitTests.xml` in `assets/` points at the vendored `../../vendor/phpunit/phpunit/phpunit.xsd` and is unaffected -- pointing the schema at the vendored copy is the fix, not a workaround.
 
@@ -258,23 +258,25 @@ Infection is started in and prefers it over the XML attribute:
 
 ```json5
 "phpUnit": { "configDir": "Build/phpunit" },
-"testFrameworkOptions": "--use-baseline=phpunit-baseline.xml"
+"testFrameworkExtraArgs": "--use-baseline=phpunit-baseline.xml"   // Infection 0.33 and older: testFrameworkOptions
 ```
 
-Name the configuration with `phpUnit.configDir`, not with `-c` in the same string (see
+`testFrameworkExtraArgs` exists from Infection 0.34.0 on; 0.33.0 stops on the unknown key.
+`testFrameworkOptions` is deprecated since 0.34.0 and still works in 0.35.12, so keep it while the
+extension also installs an older Infection (PHP 8.2). Do not add `-c` to either key (see
 [Suite Layout](#suite-layout-split-unitfuzz-from-functional)).
 
 Measured with Infection 0.35.12 and PHPUnit 11.5.58, 12.5.48 and 13.5.2 on a class with one weak
 test: 100 % without `--use-baseline`, 80 % with it.
 
-Treat a sudden 100 % as a broken run until the JSON log shows that the killed mutants ran tests.
-PHPUnit prints `Tests: N` only for a run that executed some, so `killed` must be above 0 and equal to
-`ran`. Use the path of your own log (`logs.json` or `--logger-json`; `assets/infection.json5` writes
+Treat a sudden 100 % as a broken run until the JSON log shows that the killed mutants ran tests with
+Infection's own configuration (`….infection.xml`). `killed` must be above 0 and equal to `ran`. Use the path of your own log (`logs.json` or `--logger-json`; `assets/infection.json5` writes
 `.Build/infection/infection.json`):
 
 ```bash
 jq -c '{killed: .stats.killedCount,
-  ran: ([.killed[] | select(.processOutput | test("Tests: [1-9]"))] | length)}' .Build/infection/infection.json
+  ran: ([.killed[].processOutput | select(test("Configuration: .*[.]infection[.]xml") and test("Tests: [1-9]"))]
+    | length)}' .Build/infection/infection.json
 ```
 
 ## Mutation job passes in a minute
@@ -307,10 +309,17 @@ ln -s UnitTests.xml Build/phpunit/phpunit.xml
 }
 ```
 
-Do not name the configuration in `testFrameworkOptions`. Infection already passes its own
-`--configuration`: a second one fails with `cannot be used more than once`, and `-c` is passed on as
-`--c`, which PHPUnit rejects. Measured with Infection 0.35.12 (PHPUnit 11.5.58 and 13.5.2) and 0.32.7
-(PHPUnit 11.5.58). With the symlink, `composer ci:test:php:unit` and `composer ci:test:mutation` use the
+Do not name the configuration in the extra arguments. Infection already passes its own
+`--configuration`, and a second one stops the initial test run with `cannot be used more than once`.
+`-c` is worse, because the run can end with a score:
+
+- In `testFrameworkOptions` it arrives as `--c`, which PHPUnit rejects. The initial test run stops; with
+  `--skip-initial-tests` every mutant counts as killed (100 %).
+- In `testFrameworkExtraArgs` PHPUnit uses your configuration instead of Infection's, so the tests never
+  see a mutant. The score is 0 %, or 100 % with `--skip-initial-tests` when that configuration fails on
+  its own, as `assets/UnitTests.xml` does without a coverage driver (`failOnWarning`).
+
+Measured with Infection 0.35.12 and PHPUnit 11.5.58 and 13.5.2. With the symlink, `composer ci:test:php:unit` and `composer ci:test:mutation` use the
 same configuration, which is the point of the split.
 
 ## Configuration

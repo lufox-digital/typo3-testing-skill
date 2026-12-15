@@ -461,14 +461,19 @@ in the workspace has `t3ver_oid` 0 and keeps its uid when it is published, so `t
 stores 0 for it. Without the workspace id, a discard in one workspace also hits another
 workspace's version of the same record.
 
-**Publish:** the published record has `t3ver_wsid` 0, so the data must move to the live key, or it is no
-longer found. Listen to `AfterRecordPublishedEvent` (EXT:workspaces), which is dispatched for changed and
-for new records, and move the data from (`getTable()`, `getRecordId()`, `getWorkspaceId()`) to the same
-table and uid with workspace 0, replacing the live data stored there. `getRecordId()` is the live uid.
+**Publish:** listen to `AfterRecordPublishedEvent` (EXT:workspaces). `getTable()`, `getRecordId()` (the live
+uid) and `getWorkspaceId()` give the workspace key; the live key is the same with workspace 0. The event
+is dispatched for every published record, also for one without linked data and for a deletion:
+
+- The live record is gone (`BackendUtility::getRecord()` returns `null`): delete the data of both keys.
+- Data exists for the workspace key: replace the live data with it and delete the workspace entry.
+- No data exists for the workspace key: keep the live data. Store a removal made in the workspace as an
+  explicit entry, because a missing entry means "not changed".
 
 **Discard:** DataHandler calls `processCmdmap_discardAction($table, $uid, $record, &$recordWasDiscarded)`
-on the classes in `SC_OPTIONS['t3lib/class.t3lib_tcemain.php']['processCmdmapClass']`. Publishing does not
-call it. Do not delete inside this method:
+on the classes in `SC_OPTIONS['t3lib/class.t3lib_tcemain.php']['processCmdmapClass']`. Publishing a changed or
+new record does not call it. Publishing a deletion does, with `t3ver_wsid` already 0, so the class below
+skips it and the listener cleans up. Do not delete inside this method:
 
 - It runs before the permission checks. A discard that DataHandler then refuses has already called it.
 - `$uid` and `$record` are the live row when the command names the live uid.
@@ -505,9 +510,12 @@ final class LinkedDataCleanup implements SingletonInterface
 }
 ```
 
-**Test it** with `typo3/cms-workspaces` in `require-dev` and `'workspaces'` in `$coreExtensionsToLoad`. Cover
-publishing a changed and a new record and reading the data with the live key, a discard by version uid and by live uid, and a discard from
-another workspace, which is refused and must leave the data in place:
+**Test it** with `typo3/cms-workspaces` in `require-dev` and `'workspaces'` in `$coreExtensionsToLoad`:
+
+- publish a changed record with linked data, without linked data (the live data stays) and with a removal
+- publish a new record, and publish a deletion (no data is left for either key)
+- discard by version uid and by live uid
+- discard from another workspace: it is refused and the data stays
 
 ```php
 // publish; for a new record both uids are the record's own uid
