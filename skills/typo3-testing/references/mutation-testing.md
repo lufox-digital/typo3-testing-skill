@@ -261,14 +261,19 @@ Infection is started in and prefers it over the XML attribute:
 "testFrameworkOptions": "--use-baseline=phpunit-baseline.xml"
 ```
 
-Measured with Infection 0.35.12 and PHPUnit 11.5.58, 12.5.48 and 13.5.2 on a class with one weak
-test: 100 % without the option, 80 % with it.
+Name the configuration with `phpUnit.configDir`, as above, not with `-c` in the same string: Infection
+passes `-c` on as `--c`, PHPUnit rejects it, and the run stops (0.35.12: `Option "--c" is ambiguous`,
+0.32.7: `Unknown option`).
 
-Treat a sudden 100 % as a broken run until this prints 0 (the path is the JSON log, `logs.json` or
-`--logger-json`):
+Measured with Infection 0.35.12 and PHPUnit 11.5.58, 12.5.48 and 13.5.2 on a class with one weak
+test: 100 % without `--use-baseline`, 80 % with it.
+
+Treat a sudden 100 % as a broken run until the JSON log (`logs.json` or `--logger-json`) shows that the
+killed mutants ran tests. `killed` must be above 0 and equal to `listed`, and `empty` must be 0:
 
 ```bash
-jq '[.killed[] | select(.processOutput | test("No tests executed"))] | length' .Build/logs/infection.json
+jq -c '{killed: .stats.killedCount, listed: (.killed | length),
+  empty: ([.killed[] | select(.processOutput | test("No tests executed"))] | length)}' .Build/logs/infection.json
 ```
 
 ## Mutation job passes in a minute
