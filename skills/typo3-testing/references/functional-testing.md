@@ -461,8 +461,10 @@ in the workspace has `t3ver_oid` 0 and keeps its uid when it is published, so `t
 stores 0 for it. Without the workspace id, a discard in one workspace also hits another
 workspace's version of the same record.
 
-**Publish:** `AfterRecordPublishedEvent` (EXT:workspaces) carries the table, the live uid and the
-workspace id, for changed and for new records.
+**Publish:** the published record has `t3ver_wsid` 0, so the data must move to the live key, or it is no
+longer found. Listen to `AfterRecordPublishedEvent` (EXT:workspaces), which is dispatched for changed and
+for new records, and move the data from (`getTable()`, `getRecordId()`, `getWorkspaceId()`) to the same
+table and uid with workspace 0, replacing the live data stored there. `getRecordId()` is the live uid.
 
 **Discard:** DataHandler calls `processCmdmap_discardAction($table, $uid, $record, &$recordWasDiscarded)`
 on the classes in `SC_OPTIONS['t3lib/class.t3lib_tcemain.php']['processCmdmapClass']`. Publishing does not
@@ -504,7 +506,7 @@ final class LinkedDataCleanup implements SingletonInterface
 ```
 
 **Test it** with `typo3/cms-workspaces` in `require-dev` and `'workspaces'` in `$coreExtensionsToLoad`. Cover
-publishing a changed and a new record, a discard by version uid and by live uid, and a discard from
+publishing a changed and a new record and reading the data with the live key, a discard by version uid and by live uid, and a discard from
 another workspace, which is refused and must leave the data in place:
 
 ```php

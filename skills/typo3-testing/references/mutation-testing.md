@@ -244,7 +244,7 @@ Infection runs the configured PHPUnit suite **once, unmutated**, before applying
 ### A PHPUnit baseline breaks the run, or fakes a score of 100 %
 
 Infection runs PHPUnit with a copy of your configuration in its `tmpDir`. It rewrites the
-bootstrap and test suite paths in that copy, but not `<source baseline="../phpunit-baseline.xml">`.
+bootstrap and test suite paths in that copy, but not `<source baseline="../../phpunit-baseline.xml">`.
 From the copy the relative path names no file, so PHPUnit prints `Cannot read baseline …, file does
 not exist` and `No tests executed!` and exits non-zero. What you see depends on the call:
 
@@ -257,7 +257,7 @@ Pass the baseline as a PHPUnit option as well. PHPUnit resolves the option from 
 Infection is started in and prefers it over the XML attribute:
 
 ```json5
-"phpUnit": { "configDir": "Build" },
+"phpUnit": { "configDir": "Build/phpunit" },
 "testFrameworkOptions": "--use-baseline=phpunit-baseline.xml"
 ```
 
@@ -267,12 +267,14 @@ Name the configuration with `phpUnit.configDir`, not with `-c` in the same strin
 Measured with Infection 0.35.12 and PHPUnit 11.5.58, 12.5.48 and 13.5.2 on a class with one weak
 test: 100 % without `--use-baseline`, 80 % with it.
 
-Treat a sudden 100 % as a broken run until the JSON log (`logs.json` or `--logger-json`) shows that the
-killed mutants ran tests. `killed` must be above 0 and equal to `listed`, and `empty` must be 0:
+Treat a sudden 100 % as a broken run until the JSON log shows that the killed mutants ran tests.
+PHPUnit prints `Tests: N` only for a run that executed some, so `killed` must be above 0 and equal to
+`ran`. Use the path of your own log (`logs.json` or `--logger-json`; `assets/infection.json5` writes
+`.Build/infection/infection.json`):
 
 ```bash
-jq -c '{killed: .stats.killedCount, listed: (.killed | length),
-  empty: ([.killed[] | select(.processOutput | test("No tests executed"))] | length)}' .Build/logs/infection.json
+jq -c '{killed: .stats.killedCount,
+  ran: ([.killed[] | select(.processOutput | test("Tests: [1-9]"))] | length)}' .Build/infection/infection.json
 ```
 
 ## Mutation job passes in a minute
