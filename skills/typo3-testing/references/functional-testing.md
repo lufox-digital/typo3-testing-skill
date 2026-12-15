@@ -449,6 +449,81 @@ and give the records and the user what the access checks read:
 
 If the code under test refuses to run without a backend environment, the probe must satisfy that same guard, not bypass it — a result measured outside the guard describes a path production never takes.
 
+### Data linked to a workspace version: the version uid does not survive publishing
+
+This concerns data that your code links to a record uid outside TCA relations, for example a row in
+its own table or an entry in an external store. Publishing a changed record copies the version onto
+the live row and then deletes the version row from the database (`DataHandlerHook::version_swap()` in
+EXT:workspaces). Data keyed by the version uid then points at nothing.
+
+**Key:** store `(int)$row['t3ver_oid'] ?: (int)$row['uid']` together with `t3ver_wsid`. A record that is new
+in the workspace has `t3ver_oid` 0 and keeps its uid when it is published, so `t3ver_oid` alone
+stores 0 for it. Without the workspace id, a discard in one workspace also hits another
+workspace's version of the same record.
+
+**Publish:** `AfterRecordPublishedEvent` (EXT:workspaces) carries the table, the live uid and the
+workspace id, for changed and for new records.
+
+**Discard:** DataHandler calls `processCmdmap_discardAction($table, $uid, $record, &$recordWasDiscarded)`
+on the classes in `SC_OPTIONS['t3lib/class.t3lib_tcemain.php']['processCmdmapClass']`. Publishing does not
+call it. Do not delete inside this method:
+
+- It runs before the permission checks. A discard that DataHandler then refuses has already called it.
+- `$uid` and `$record` are the live row when the command names the live uid.
+
+Resolve the version there, remember it, and clean up in `processCmdmap_afterFinish()` when the row is
+gone. The class needs `SingletonInterface`, because DataHandler fetches it anew for each call:
+
+```php
+final class LinkedDataCleanup implements SingletonInterface
+{
+    /** @var list<array{string, int, int, int}> */
+    private array $candidates = [];
+
+    public function processCmdmap_discardAction(string $table, int $uid, array $record, bool &$recordWasDiscarded): void
+    {
+        $version = (int)($record['t3ver_wsid'] ?? 0) > 0
+            ? $record
+            : BackendUtility::getWorkspaceVersionOfRecord($GLOBALS['BE_USER']->workspace, $table, $uid);
+        if (is_array($version)) {
+            $versionUid = (int)$version['uid'];
+            $this->candidates[] = [$table, $versionUid, (int)$version['t3ver_oid'] ?: $versionUid, (int)$version['t3ver_wsid']];
+        }
+    }
+
+    public function processCmdmap_afterFinish(DataHandler $dataHandler): void
+    {
+        foreach ($this->candidates as [$table, $versionUid, $recordUid, $workspaceId]) {
+            if (BackendUtility::getRecord($table, $versionUid, 'uid', '', false) === null) {
+                // delete the data stored for $table, $recordUid, $workspaceId
+            }
+        }
+        $this->candidates = [];
+    }
+}
+```
+
+**Test it** with `typo3/cms-workspaces` in `require-dev` and `'workspaces'` in `$coreExtensionsToLoad`. Cover
+publishing a changed and a new record, a discard by version uid and by live uid, and a discard from
+another workspace, which is refused and must leave the data in place:
+
+```php
+// publish; for a new record both uids are the record's own uid
+$cmd['tt_content'][$liveUid]['version'] = ['action' => 'publish', 'swapWith' => $versionUid];
+// discard, TYPO3 13.4 and 14.3
+$cmd['tt_content'][$versionUid]['version'] = ['action' => 'clearWSID'];
+// discard, TYPO3 14.0 and later
+$cmd['tt_content'][$versionUid]['discard'] = true;
+```
+
+On 13.4 the `discard` command does nothing and logs no error, so a test for both versions uses
+`clearWSID`.
+
+Measured on 13.4.42 and 14.3.14; the hook's signature and its place before the checks are the same in
+both. The hook exists since 10.4.9 and 11.0. From 14.3.13 on, deleting a page in live also discards the
+versions on it in workspaces the user cannot access; before, such a discard was refused
+([#85099](https://forge.typo3.org/issues/85099)).
+
 ## Testing File Abstraction Layer (FAL)
 
 Test ResourceFactory and FAL storage integration:

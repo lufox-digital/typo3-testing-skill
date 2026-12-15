@@ -241,11 +241,41 @@ Infection runs the configured PHPUnit suite **once, unmutated**, before applying
 
 **If your PHPUnit config points at a remote schema, Infection needs the network.** It validates the configuration it generates and keeps the `xsi:noNamespaceSchemaLocation` of the config it started from. With `https://schema.phpunit.de/<version>/phpunit.xsd` there, an offline machine dies in `XmlConfigurationManipulator` with `failed to load external entity` before the first mutant, and a green CI job says nothing about the local failure. The `UnitTests.xml` in `assets/` points at the vendored `../../vendor/phpunit/phpunit/phpunit.xsd` and is unaffected -- pointing the schema at the vendored copy is the fix, not a workaround.
 
+### A PHPUnit baseline breaks the run, or fakes a score of 100 %
+
+Infection runs PHPUnit with a copy of your configuration in its `tmpDir`. It rewrites the
+bootstrap and test suite paths in that copy, but not `<source baseline="../phpunit-baseline.xml">`.
+From the copy the relative path names no file, so PHPUnit prints `Cannot read baseline …, file does
+not exist` and `No tests executed!` and exits non-zero. What you see depends on the call:
+
+- **With the initial test run (the default, also with `--coverage`):** Infection stops with
+  `Project tests must be in a passing state before running Infection`.
+- **With `--skip-initial-tests --coverage=<dir>`:** every mutant's run fails that way and counts as
+  killed. Infection reports an MSI of 100 % and exits 0.
+
+Pass the baseline as a PHPUnit option as well. PHPUnit resolves the option from the directory
+Infection is started in and prefers it over the XML attribute:
+
+```json5
+"phpUnit": { "configDir": "Build" },
+"testFrameworkOptions": "--use-baseline=phpunit-baseline.xml"
+```
+
+Measured with Infection 0.35.12 and PHPUnit 11.5.58, 12.5.48 and 13.5.2 on a class with one weak
+test: 100 % without the option, 80 % with it.
+
+Treat a sudden 100 % as a broken run until this prints 0 (the path is the JSON log, `logs.json` or
+`--logger-json`):
+
+```bash
+jq '[.killed[] | select(.processOutput | test("No tests executed"))] | length' .Build/logs/infection.json
+```
+
 ## Mutation job passes in a minute
 
 **An invalid PHPUnit configuration stops Infection before the first mutant.** Infection validates the PHPUnit configuration (`phpunit --validate-configuration`) before it starts. PHPUnit 13.4.0 (2026-10-02, [sebastianbergmann/phpunit#6585](https://github.com/sebastianbergmann/phpunit/issues/6585)) removed `depends` from the `executionOrder` values in its schema, so `executionOrder="depends,defects"` makes Infection exit at once. **Fix:** `executionOrder="defects"`. Dependency resolution is the separate `resolveDependencies` attribute (default `true`), and `defects` is valid in PHPUnit 11.5 too. With `cacheResult="false"` (as in the `assets/` configs) remove `executionOrder` altogether: PHPUnit 13 turns `defects` without the result cache into a test runner warning, see "Moving a suite to PHPUnit 13" in [unit-testing.md](unit-testing.md).
 
-**`continue-on-error` hides it.** With `continue-on-error: true` on the Infection step, as in `netresearch/typo3-ci-workflows` `fuzz.yml`, that failure reports a green job after about one minute. Check the job duration and the Infection summary, not the tick.
+**`continue-on-error` hides it.** With `continue-on-error: true` on the Infection step, that failure reports a green job after about one minute. Check the job duration and the Infection summary, not the tick. `fuzz.yml` of `lufox-digital/typo3-ci-workflows` keeps the option, but since [lufox-digital/typo3-ci-workflows#349](https://github.com/lufox-digital/typo3-ci-workflows/pull/349) a further step fails the job when Infection wrote no report, generated no mutant, or counted a mutant as killed whose run executed no tests. A workflow with its own Infection step needs the same check.
 
 **`continue-on-error` does not cover the job timeout.** A mutation job that reaches `timeout-minutes` is cancelled and fails the caller's aggregate check. `fuzz.yml` has the input `mutation-timeout-minutes` (default 30, [lufox-digital/typo3-ci-workflows#311](https://github.com/lufox-digital/typo3-ci-workflows/pull/311)). Measured: 25,514 mutants took 1 h 10 min on 4 threads (netresearch/t3x-nr-llm, 2026-10-21).
 
