@@ -261,9 +261,8 @@ Infection is started in and prefers it over the XML attribute:
 "testFrameworkOptions": "--use-baseline=phpunit-baseline.xml"
 ```
 
-Name the configuration with `phpUnit.configDir`, as above, not with `-c` in the same string: Infection
-passes `-c` on as `--c`, PHPUnit rejects it, and the run stops (0.35.12: `Option "--c" is ambiguous`,
-0.32.7: `Unknown option`).
+Name the configuration with `phpUnit.configDir`, not with `-c` in the same string (see
+[Suite Layout](#suite-layout-split-unitfuzz-from-functional)).
 
 Measured with Infection 0.35.12 and PHPUnit 11.5.58, 12.5.48 and 13.5.2 on a class with one weak
 test: 100 % without `--use-baseline`, 80 % with it.
@@ -291,13 +290,14 @@ Keep two PHPUnit configs:
 - `phpunit.xml` (or `Build/phpunit/UnitTests.xml`) -- unit + fuzz suites only, no DB, fast.
 - `phpunit.functional.xml` (or `Build/phpunit/FunctionalTests.xml`) -- functional tests, requires MySQL/MariaDB.
 
-Point Infection's `testFrameworkOptions` at the unit/fuzz config so the preflight is fast and DB-free:
+Point Infection at the unit/fuzz config so the preflight is fast and DB-free. Infection looks in
+`phpUnit.configDir` (default: project root) for the **standard file names** only (`phpunit.xml`,
+`phpunit.xml.dist`, …) and stops with `Could not locate the files` when the directory holds just
+`UnitTests.xml`. Give it the standard name with a committed symlink:
 
-```json5
-"testFrameworkOptions": "-c Build/phpunit/UnitTests.xml"
+```bash
+ln -s UnitTests.xml Build/phpunit/phpunit.xml
 ```
-
-Infection also auto-discovers a `phpunit.xml` (or `phpunit.xml.dist`) in `phpUnit.configDir` (defaults to project root) when `testFrameworkOptions` is not used -- it expects the **standard file names**, so do not rename to `phpunit-unit.xml` or similar without setting `phpUnit.configDir` explicitly:
 
 ```json5
 "phpUnit": {
@@ -305,7 +305,11 @@ Infection also auto-discovers a `phpunit.xml` (or `phpunit.xml.dist`) in `phpUni
 }
 ```
 
-Either pin the config explicitly (`testFrameworkOptions`) or keep the default name and use `phpUnit.configDir` -- never both implicit. This keeps `composer ci:test:php:unit` and `composer ci:test:mutation` running the same PHPUnit invocation, which is the point of the split.
+Do not name the configuration in `testFrameworkOptions`. Infection already passes its own
+`--configuration`: a second one fails with `cannot be used more than once`, and `-c` is passed on as
+`--c`, which PHPUnit rejects. Measured with Infection 0.35.12 (PHPUnit 11.5.58 and 13.5.2) and 0.32.7
+(PHPUnit 11.5.58). With the symlink, `composer ci:test:php:unit` and `composer ci:test:mutation` use the
+same configuration, which is the point of the split.
 
 ## Configuration
 
@@ -339,8 +343,10 @@ Create `infection.json5` in project root.
         "FalseValue": false
     },
     "minCoveredMsi": 80,    // The gate: MSI over code the tests cover
-    "testFramework": "phpunit",
-    "testFrameworkOptions": "-c Build/phpunit/UnitTests.xml"
+    "phpUnit": {
+        "configDir": "Build/phpunit"    // needs phpunit.xml there, see Suite Layout
+    },
+    "testFramework": "phpunit"
 }
 ```
 

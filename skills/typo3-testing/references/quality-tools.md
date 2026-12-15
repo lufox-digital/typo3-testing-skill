@@ -725,7 +725,7 @@ Create `infection.json5` in the project root:
 **Key configuration details:**
 
 - **`source.directories`**: Point at the `Classes` root(s) (your production code), not a hand-picked set of subdirectories -- uncovered code is skipped anyway, so the scope follows the tests. Never include `Tests/`.
-- **`phpUnit.configDir`**: Directory containing `UnitTests.xml` (Infection auto-detects PHPUnit config files there).
+- **`phpUnit.configDir`**: Directory with the PHPUnit configuration. Infection finds only the standard names there, not `UnitTests.xml`: add the symlink `ln -s UnitTests.xml Build/phpunit/phpunit.xml` (see [Suite Layout](mutation-testing.md#suite-layout-split-unitfuzz-from-functional)).
 - **`phpUnit.customPath`**: Path to the PHPUnit binary. When using `typo3-ci-workflows`, the binary is at `.Build/bin/phpunit` (not `vendor/bin/phpunit`).
 - **`minCoveredMsi`**: The Mutation Score Indicator threshold that gates. Start conservatively (60%) and increase as test coverage improves; 80%+ is a good long-term target. Since Infection 0.31 uncovered code is not mutated unless the run passes `--with-uncovered`, so MSI equals Covered MSI and `minMsi` adds nothing. Set `minMsi` only for a `--with-uncovered` run -- see [Which Threshold Gates](mutation-testing.md#which-threshold-gates-mincoveredmsi-not-minmsi).
 
