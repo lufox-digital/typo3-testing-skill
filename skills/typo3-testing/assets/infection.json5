@@ -40,7 +40,8 @@
     // Temporary directory for mutation testing
     "tmpDir": ".Build/infection/tmp",
 
-    // PHPUnit configuration
+    // PHPUnit configuration. Infection finds only standard file names in configDir,
+    // not UnitTests.xml. Run once: ln -s UnitTests.xml Build/phpunit/phpunit.xml
     "phpUnit": {
         "configDir": "Build/phpunit",
         "customPath": ".Build/bin/phpunit"
@@ -48,7 +49,6 @@
 
     // Test framework settings
     "testFramework": "phpunit",
-    "testFrameworkOptions": "--testsuite=Unit",
 
     // Mutators configuration
     // @see https://infection.github.io/guide/mutators.html
