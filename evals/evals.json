@@ -884,6 +884,11 @@
         },
         {
           "type": "content_regex",
+          "value": "(?i)(current|old|previous) password",
+          "description": "Confirms the dialog with the password that is valid before the change"
+        },
+        {
+          "type": "content_regex",
           "value": "(?i)(log.?in|sign.?in)[^.]{0,80}new password|new password[^.]{0,80}(log.?in|sign.?in|accepted)",
           "description": "Proves the change with a login"
         }
@@ -892,7 +897,8 @@
         "passing": "Saving a protected be_users field opens the sudo-mode dialog in the top document. Fill #password inside .modal-sudo-mode-verification with the current password and click button[name=\"verify\"]. Then log in with the new password to prove the change.",
         "failing": [
           "Add a waitForTimeout after the click on Save.",
-          "Make the editor a system maintainer."
+          "Make the editor a system maintainer.",
+          "The sudo-mode dialog uses .modal-sudo-mode-verification. Log in with the new password."
         ]
       }
     }

@@ -650,17 +650,20 @@ async function passSudoMode(page: Page, moduleMarker: Locator): Promise<void> {
 **Saving a backend user or group field asks for the password too**
 
 Since 12.4.31 and 13.4.12, and in every 14 release, the same dialog opens when a
-save changes a protected field of `be_users` or `be_groups`: each field with
-`authenticationContext` in its TCA, for example `password`, `email`, `admin` or
-`usergroup`. The check is a DataHandler hook
-(`typo3/sysext/backend/Classes/Hooks/DataHandlerAuthenticationContext.php`), so it
-applies to every backend user, also to one who changes the own password in *User
-Settings* (seen on 14.3.14). The record is not written until the dialog is
-confirmed. Enter the password that is valid before the change. The grant for
-`password` is valid for one save (`once`), so the next save asks again. Keep
-`button[name="verify"]` as the selector: the button label follows the backend
-language of the user. Assert the result, for example a login with the new
-password; a click on *Save* alone proves nothing.
+save changes a protected field of `be_users` or `be_groups` that has no active
+grant: each field with `authenticationContext` in its TCA, for example
+`password`, `email`, `admin` or `usergroup`. The check is a DataHandler hook
+(`typo3/sysext/backend/Classes/Hooks/DataHandlerAuthenticationContext.php`), so
+it applies to every backend user, also to one who changes the own password in
+*User Settings* (seen on 14.3.14). The record is not written until the dialog is
+confirmed. Enter the password that is valid before the change. A confirmation
+grants the field for a limited time, so a second change of `email` in that time
+saves without the dialog; let the spec handle both cases instead of always
+waiting for the dialog. The grant for `password` is valid for one save (`once`),
+so the next password change asks again. Keep `button[name="verify"]` as the
+selector: the button label follows the backend language of the user. Assert the
+result, for example a login with the new password; a click on *Save* alone
+proves nothing.
 
 **A full-page screenshot stops at the module frame**
 
