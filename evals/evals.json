@@ -865,6 +865,42 @@
           "SessionNotUpdatedException. Run the redis backend. The current login fails on redis."
         ]
       }
+    },
+    {
+      "id": 39,
+      "name": "sudo-mode-on-user-field-save",
+      "area": "e2e-testing",
+      "prompt": "Our Playwright spec changes the password of the logged-in editor in the TYPO3 14.3 User Settings module. The click on Save succeeds, but the old password still works. The editor is no system maintainer. Why, and how do we fix the spec?",
+      "assertions": [
+        {
+          "type": "content_regex",
+          "value": "(?i)sudo.?mode|step-?up authentication",
+          "description": "Names the sudo-mode dialog"
+        },
+        {
+          "type": "content_regex",
+          "value": "modal-sudo-mode-verification|name=.?.?verify",
+          "description": "Uses a stable selector of the dialog"
+        },
+        {
+          "type": "content_regex",
+          "value": "(?i)(current|old|previous) password",
+          "description": "Confirms the dialog with the password that is valid before the change"
+        },
+        {
+          "type": "content_regex",
+          "value": "(?i)(log.?in|sign.?in)[^.]{0,80}new password|new password[^.]{0,80}(log.?in|sign.?in|accepted)",
+          "description": "Proves the change with a login"
+        }
+      ],
+      "samples": {
+        "passing": "Saving a protected be_users field opens the sudo-mode dialog in the top document. Fill #password inside .modal-sudo-mode-verification with the current password and click button[name=\"verify\"]. Then log in with the new password to prove the change.",
+        "failing": [
+          "Add a waitForTimeout after the click on Save.",
+          "Make the editor a system maintainer.",
+          "The sudo-mode dialog uses .modal-sudo-mode-verification. Log in with the new password."
+        ]
+      }
     }
   ]
 }
