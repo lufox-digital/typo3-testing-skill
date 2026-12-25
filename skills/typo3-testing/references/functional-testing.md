@@ -265,6 +265,20 @@ always "a declared dependency is not loaded" — add it to `coreExtensionsToLoad
 provider must list `'reports'` in **every** functional test's `coreExtensionsToLoad`,
 not just one.)
 
+**`setup` passes on 14.3 and fails on v12 and v13.** TYPO3 14.3 has no `setup`
+system extension; `typo3/cms-backend` replaces `typo3/cms-setup`. An extension
+that requires `typo3/cms-setup` and supports v12 or v13 needs `'setup'` in
+`coreExtensionsToLoad` of every functional test. Without it the test is green on
+14.3, and on v12 and v13 it stops with:
+
+```
+TYPO3\TestingFramework\Core\Exception:
+  Package "my_extension" depends on package "setup" which does not exist.
+```
+
+The entry does no harm on 14.3. Run a new functional test on the lowest
+supported TYPO3 version before you push it.
+
 ## Site Configuration
 
 Create site configuration for frontend tests:

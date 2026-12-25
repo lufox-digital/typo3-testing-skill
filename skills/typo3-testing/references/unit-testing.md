@@ -677,6 +677,8 @@ final class MyControllerTest extends UnitTestCase
 
 > **Note:** Stubs created with `createStub()` do not need `MockObject` intersection types in PHPDoc. The `&MockObject` intersection is only for objects created with `createMock()`. If you want static analysis tools (PHPStan, Psalm) to understand calls like `method()` / `willReturn()` on a stub variable, you can add an explicit intersection with `Stub`, for example:
 > `/** @var SomeDependency&\PHPUnit\Framework\MockObject\Stub $dependencyStub */`.
+>
+> **`instanceof MockObject` does not tell a mock from a stub on PHPUnit 11.** There `createStub()` returns an object that implements `MockObject` as well; from PHPUnit 12 on it implements only `Stub`. A test helper that branches on `$double instanceof MockObject` therefore behaves differently between CI cells: PHP 8.2 cells and all TYPO3 v12 cells install PHPUnit 11 or lower. Pass an explicit argument, or `null` for "no double given", instead of asking the object for its type.
 
 **Fallback - `#[AllowMockObjectsWithoutExpectations]`:**
 
