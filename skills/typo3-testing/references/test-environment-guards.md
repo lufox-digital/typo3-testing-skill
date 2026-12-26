@@ -206,6 +206,43 @@ if (!extension_loaded('gd')) {
 - Image dimension/metadata extraction
 - Any class wrapping `GdImage` or Imagick objects
 
+### The image processor: a test that skips on the runner guards nothing
+
+`$file->process()` calls GraphicsMagick or ImageMagick, not the PHP extension.
+The program is there on a developer machine and in the CI job it is not:
+
+- `ghcr.io/typo3/core-testing-php84:1.8` holds GraphicsMagick 1.3.49 in
+  `/usr/bin/gm`, so `runTests.sh -s functional` runs the test.
+- The runner `ubuntu-24.04` of GitHub has neither program (image
+  `20261129.29.1`), and a job that calls PHPUnit directly runs there.
+
+A guard such as `if (!is_executable('/usr/bin/gm')) { self::markTestSkipped(…); }`
+is therefore green in both places, and the test never runs in CI. PHPUnit only
+prints `Skipped: 5` in the last line.
+
+Choose by what the test is about:
+
+- **Your own code around the processing:** register a processor that scales
+  with GD, and no program is needed. Remove the entry in `tearDown()`:
+
+  ```php
+  $GLOBALS['TYPO3_CONF_VARS']['SYS']['fal']['processors']['MyGdFixture'] = [
+      'className' => GdImageProcessor::class, // implements ProcessorInterface
+      'after'     => ['DeferredBackendImageProcessor'],
+      'before'    => ['LocalImageProcessor'],
+  ];
+  ```
+
+- **The bytes that the program writes** (metadata, colours, formats): the real
+  program has to run. Install it in the job
+  (`sudo apt-get update && sudo apt-get install -y graphicsmagick`), set a
+  variable in that job, and let the guard call `self::fail()` instead of
+  `markTestSkipped()` when the variable is set. A GD fixture proves nothing
+  here: GD copies no metadata, so the test passes with broken code.
+
+After the first CI run, compare its number of skipped tests with your local run.
+A difference is a test that CI does not run.
+
 ## Root User Guard for Permission Tests
 
 Tests that use `chmod(0o000)` to simulate unreadable/unwritable files will always pass when running as root (UID 0), because root bypasses filesystem permissions. Docker CI containers often run as root.
