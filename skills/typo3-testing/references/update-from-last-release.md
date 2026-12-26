@@ -74,7 +74,7 @@ Every page has to answer 200 and every command has to end with exit code 0, in
 every step. A new command does not exist before the flush in step 2; do not
 count that as a failure.
 
-lufox-digital/typo3_http_guard has steps 1 to 4 as a script: the option
+lufox-digital/t3x-lf-http-guard has steps 1 to 4 as a script: the option
 `--update` of `Build/Fixtures/run-matrix.py`, started with
 `Build/Scripts/runTests.sh -s update`. It builds the archive of the old release from
 the tag, so it stands for the published one only when both hold the same files.

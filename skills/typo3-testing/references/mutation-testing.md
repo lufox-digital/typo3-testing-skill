@@ -949,10 +949,10 @@ the job stays red and a reviewer confirms it.
 
 The example above treats every event except `pull_request` as a full run. Added to a workflow
 that also starts on `merge_group`, it therefore mutates everything in the queue, and
-`github.base_ref` is empty there. In lufox-digital/typo3_http_guard the step took 40.6 minutes
+`github.base_ref` is empty there. In lufox-digital/t3x-lf-http-guard the step took 40.6 minutes
 for 2,692 mutants on the pull request; in the queue it ran on all of `Classes/` and was cancelled
 after 72 minutes, twice, and the queue dropped the pull request
-([PR 64](https://github.com/lufox-digital/typo3_http_guard/pull/64) has the runs).
+([PR 64](https://github.com/lufox-digital/t3x-lf-http-guard/pull/64) has the runs).
 
 When the job has to run in the queue because it is a required check, take the base from the event and count the queue as a diff
 run. Change these four places of the example, and give the step in
@@ -1107,7 +1107,7 @@ creates, not only which survivors you read afterwards.
   in the changed lines fails it, and so does a run that generates no mutant.
 - **A project that applies its MSI threshold to the changed files has to expect a miss on a small
   change.** A release pull request that touches a few classes is measured on those classes alone.
-  Example from lufox-digital/typo3_http_guard (Infection 0.35, PHP 8.5.14, threshold 90, the whole
+  Example from lufox-digital/t3x-lf-http-guard (Infection 0.35, PHP 8.5.14, threshold 90, the whole
   of each changed file): four files, 409 mutants, MSI 88.51, failed. With more tests for the same
   files it was 93.73. Run the mutation test on the changed files before you open the release pull
   request, and close the gap with tests, not with the threshold.
