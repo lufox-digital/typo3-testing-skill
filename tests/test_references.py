@@ -4,7 +4,9 @@
 """Run the commands and check the examples of the reference documents.
 
 - update-from-last-release.md: the two commands that show whether TYPO3 still
-  used the service container of the old release, against a copied cache layout.
+  used the service container of the old release, against a copied cache layout;
+- mutation-testing.md: the merge queue section names a base for both events and
+  leaves no event with two mutation runs or none.
 
 Standard library only; run with ``python3 tests/test_references.py``.
 """
@@ -33,6 +35,18 @@ def section(name: str, heading: str) -> str:
 
 def fences(text: str, language: str) -> list[str]:
     return re.findall(rf"```{language}\n(.*?)```", text, re.DOTALL)
+
+
+def applies(condition: str, event: str) -> bool:
+    """Decide an `if:` of comparisons of github.event_name with one operator."""
+    any_of = " || " in condition
+    results = []
+    for term in re.split(r" \|\| | && ", condition):
+        name, operator, value = term.split(" ")
+        if name != "github.event_name" or operator not in ("==", "!="):
+            raise AssertionError(f"unexpected term: {term}")
+        results.append((event == value.strip("'")) == (operator == "=="))
+    return any(results) if any_of else all(results)
 
 
 class ContainerControlTest(unittest.TestCase):
@@ -85,6 +99,33 @@ class ContainerControlTest(unittest.TestCase):
     def test_an_empty_cache_is_no_proof(self) -> None:
         self.shell(self.record)
         self.assert_invalid()
+
+
+class MergeQueueExampleTest(unittest.TestCase):
+    EVENTS = ("pull_request", "merge_group", "push", "schedule", "workflow_dispatch")
+
+    def test_each_event_starts_exactly_one_mutation_run(self) -> None:
+        (example,) = fences(
+            section("mutation-testing.md", "### In a Merge Queue"), "yaml"
+        )
+        conditions = re.findall(r"^\s+if: (.+)$", example, re.MULTILINE)
+        self.assertEqual(len(conditions), 2, conditions)
+        for event in self.EVENTS:
+            is_diff = event in ("pull_request", "merge_group")
+            self.assertEqual(
+                [applies(condition, event) for condition in conditions],
+                [is_diff, not is_diff],
+                event,
+            )
+
+    def test_the_base_comes_from_the_queue_before_the_target_branch(self) -> None:
+        text = section("mutation-testing.md", "### In a Merge Queue")
+        self.assertIn(
+            "DIFF_BASE: ${{ github.event.merge_group.base_sha"
+            " || format('origin/{0}', github.base_ref) }}",
+            text,
+        )
+        self.assertIn('--git-diff-base="$DIFF_BASE"', text)
 
 
 if __name__ == "__main__":

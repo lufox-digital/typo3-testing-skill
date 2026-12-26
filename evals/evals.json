@@ -941,6 +941,96 @@
           "Tell customers to empty all caches after the update from the last release, also after one in the Extension Manager."
         ]
       }
+    },
+    {
+      "id": 41,
+      "name": "mutation-testing-in-the-merge-queue",
+      "area": "mutation-testing",
+      "prompt": "Our GitHub workflow runs Infection on the changed lines with --git-diff-base=origin/${{ github.base_ref }} for pull requests. Since we added merge_group to its triggers, the merge queue run takes over an hour and the queue drops the pull request. Why, and what do we change?",
+      "assertions": [
+        {
+          "type": "content_regex",
+          "value": "merge_group\\.base_sha",
+          "description": "Takes the base from the merge group event"
+        },
+        {
+          "type": "content_regex",
+          "value": "(?i)(base_ref|base ref)[^.]{0,80}(empty|only|not (set|available))|(full|every|all)[^.]{0,60}(run|mutant|source|scope)",
+          "description": "Names the cause"
+        }
+      ],
+      "samples": {
+        "passing": "In a merge_group event github.base_ref is empty, and your condition only treats pull_request as a diff run, so the queue mutates the full source. Use github.event.merge_group.base_sha as the base there and count merge_group as a diff run in the conditions of both steps.",
+        "failing": [
+          "Raise the job timeout to 180 minutes and lower minCoveredMsi.",
+          "The full run is too slow; give Infection more threads."
+        ]
+      }
+    },
+    {
+      "id": 42,
+      "name": "ftps-upload-over-a-slow-network",
+      "area": "integration-testing",
+      "prompt": "Our TYPO3 extension uploads files over FTPS with PHP curl. All integration tests pass against an FTP server container on the CI runner, but a customer finds incomplete files on the server. How do we reproduce this in a test?",
+      "assertions": [
+        {
+          "type": "content_regex",
+          "value": "(?i)netem|(network )?(delay|latency)",
+          "description": "Adds a delay to the network"
+        },
+        {
+          "type": "content_regex",
+          "value": "(?i)(small|several|different)[^.]{0,40}(file|size)",
+          "description": "Uses small and several file sizes"
+        },
+        {
+          "type": "content_regex",
+          "value": "(?i)(compare|check|read|hash)[^.]{0,80}(on|from) the server|server[^.]{0,60}(hash|size|complete)",
+          "description": "Checks the file that the server kept"
+        },
+        {
+          "type": "content_regex",
+          "value": "(?i)(without|no)[^.]{0,20}(delay|latency)",
+          "description": "Keeps a control without the delay"
+        }
+      ],
+      "samples": {
+        "passing": "Put a delay on the interface of the server container with tc qdisc add dev eth0 root netem delay 20ms and measure that a connection gets slower. Upload several file sizes, small ones included, and repeat each. Compare size and hash of the file on the server with the source. Run the same cases without the delay as the control.",
+        "failing": [
+          "Mock the curl handle and assert that curl_exec returned true.",
+          "Add a network delay and upload one large file; the return value of curl shows whether it worked."
+        ]
+      }
+    },
+    {
+      "id": 43,
+      "name": "xdebug-branch-check-crash-generator",
+      "area": "ci-cd",
+      "prompt": "PHPUnit with --path-coverage and Xdebug 3.5.3 sometimes dies with a segmentation fault in xdebug_branch_info_mark_reached. The backtrace ends where a long method iterates over a small private generator method with two parameters. Does --branch-coverage help, and what can we do in our code?",
+      "assertions": [
+        {
+          "type": "content_regex",
+          "value": "(?i)generator",
+          "description": "Names the generator call"
+        },
+        {
+          "type": "content_regex",
+          "value": "(?i)--branch-coverage[^.]{0,120}(same|not|neither|also)|(same|not|neither|also)[^.]{0,80}--branch-coverage",
+          "description": "Says that branch coverage does not help"
+        },
+        {
+          "type": "content_regex",
+          "value": "(?i)(function|method)[^.]{0,60}(without|no|has no)[^.]{0,20}branch",
+          "description": "Moves the call into a function without a branch"
+        }
+      ],
+      "samples": {
+        "passing": "--branch-coverage does not help, it switches on the same check. Xdebug uses the branch number of the long caller in the smaller branch table of the generator and reads outside it. Call the generator from a small method without a branch before the call, or run without path coverage.",
+        "failing": [
+          "Raise memory_limit and retry the job.",
+          "Use --branch-coverage instead, it is faster and avoids the generator problem."
+        ]
+      }
     }
   ]
 }
