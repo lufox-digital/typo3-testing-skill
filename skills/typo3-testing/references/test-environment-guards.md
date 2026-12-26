@@ -209,12 +209,13 @@ if (!extension_loaded('gd')) {
 ### The image processor: a test that skips on the runner guards nothing
 
 `$file->process()` calls GraphicsMagick or ImageMagick, not the PHP extension.
-The program is there on a developer machine and in the CI job it is not:
+The program is there in the core-testing container and in the CI job it is not:
 
 - `ghcr.io/typo3/core-testing-php84:1.8` holds GraphicsMagick 1.3.49 in
   `/usr/bin/gm`, so `runTests.sh -s functional` runs the test.
-- The runner `ubuntu-24.04` of GitHub has neither program (image
-  `20261129.29.1`), and a job that calls PHPUnit directly runs there.
+- The GitHub runners `ubuntu-24.04` (image `20261129.29.1`) and `ubuntu-26.04`
+  (`ubuntu-latest`, image `20261214.36.1`) have neither program, and a job that
+  calls PHPUnit directly runs there.
 
 A guard such as `if (!is_executable('/usr/bin/gm')) { self::markTestSkipped(…); }`
 is therefore green in both places, and the test never runs in CI. PHPUnit only
@@ -223,7 +224,9 @@ prints `Skipped: 5` in the last line.
 Choose by what the test is about:
 
 - **Your own code around the processing:** register a processor that scales
-  with GD, and no program is needed. Remove the entry in `tearDown()`:
+  with GD, and no program is needed. Set the entry after `parent::setUp()` and
+  before the first `process()`, because the setup loads the configuration again
+  and TYPO3 reads the list once:
 
   ```php
   $GLOBALS['TYPO3_CONF_VARS']['SYS']['fal']['processors']['MyGdFixture'] = [
@@ -233,6 +236,10 @@ Choose by what the test is about:
   ];
   ```
 
+  Remove the entry in `tearDown()`. In a test with a backend request the deferred
+  processor comes first, as in production. The code under test has to set
+  `FileProcessingAspect(false)`, or the fixture is not called.
+
 - **The bytes that the program writes** (metadata, colours, formats): the real
   program has to run. Install it in the job
   (`sudo apt-get update && sudo apt-get install -y graphicsmagick`), set a
@@ -240,8 +247,9 @@ Choose by what the test is about:
   `markTestSkipped()` when the variable is set. A GD fixture proves nothing
   here: GD copies no metadata, so the test passes with broken code.
 
-After the first CI run, compare its number of skipped tests with your local run.
-A difference is a test that CI does not run.
+After the first CI run, compare its number of skipped tests with a run in the
+container (`runTests.sh -s functional`). A difference is a test that CI does not
+run.
 
 ## Root User Guard for Permission Tests
 
