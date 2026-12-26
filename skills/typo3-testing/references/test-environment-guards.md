@@ -179,7 +179,7 @@ previous handler by reference so the closure can delegate to it, and match on bo
 
 ## GD/Imagick Extension Guard
 
-Tests involving image processing (thumbnails, resizing, format conversion) must check for the GD or Imagick extension. CI environments may not have image libraries installed.
+Tests of code that calls GD or Imagick itself must check for the extension. CI environments may not have image libraries installed. Do not use this guard for a test of `$file->process()`: that calls a program, see the next section, and a missing PHP extension would skip the test although the program is there. The exception is a test that registers the GD processor of the next section: it needs GD, so it keeps the guard.
 
 ```php
 protected function setUp(): void
@@ -205,6 +205,52 @@ if (!extension_loaded('gd')) {
 - Thumbnail generation tests
 - Image dimension/metadata extraction
 - Any class wrapping `GdImage` or Imagick objects
+
+### The image processor: a test that skips on the runner guards nothing
+
+`$file->process()` calls GraphicsMagick or ImageMagick, not the PHP extension.
+The program is there in the core-testing container and in the CI job it is not:
+
+- `ghcr.io/typo3/core-testing-php84:1.8` holds GraphicsMagick 1.3.49 in
+  `/usr/bin/gm`, so `runTests.sh -s functional` runs the test.
+- The GitHub runners `ubuntu-24.04` (image `20261129.29.1`) and `ubuntu-26.04`
+  (`ubuntu-latest`, image `20261214.36.1`) have neither program, and a job that
+  calls PHPUnit directly runs there.
+
+A guard such as `if (!is_executable('/usr/bin/gm')) { self::markTestSkipped(…); }`
+is therefore green in both places, and the test never runs in CI. PHPUnit only
+prints `Skipped: 5` in the last line.
+
+Choose by what the test is about:
+
+- **Your own code around the processing:** register a processor that scales
+  with GD, and no program is needed. Set the entry after `parent::setUp()` and
+  before the first `process()`, because the setup loads the configuration again
+  and TYPO3 reads the list once:
+
+  ```php
+  $GLOBALS['TYPO3_CONF_VARS']['SYS']['fal']['processors']['MyGdFixture'] = [
+      'className' => GdImageProcessor::class, // implements ProcessorInterface
+      'after'     => ['DeferredBackendImageProcessor'],
+      'before'    => ['LocalImageProcessor'],
+  ];
+  ```
+
+  Remove the entry in `tearDown()`. In a test with a backend request the deferred
+  processor comes first, as in production. The code under test has to set
+  `FileProcessingAspect(false)`, or the fixture is not called.
+
+- **The bytes that the program writes** (metadata, colours, formats): the real
+  program has to run. Install it in the job
+  (`sudo apt-get update && sudo apt-get install -y graphicsmagick`), set a
+  variable in that job, and let the guard call `self::fail()` instead of
+  `markTestSkipped()` when the variable is set. A GD fixture proves nothing
+  here: GD copies no metadata, so the test passes with broken code.
+
+After the first CI run, compare the skipped tests with a run in the container
+(`runTests.sh -s functional -- --display-skipped`). Give PHPUnit the same option in
+the CI job: it prints the name and the reason of each skipped test. Two runs can
+skip different tests and show the same number.
 
 ## Root User Guard for Permission Tests
 
