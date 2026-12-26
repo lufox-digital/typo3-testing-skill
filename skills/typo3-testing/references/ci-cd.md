@@ -316,6 +316,8 @@ sets `policy.advisories.block`, which Composer reads from 2.10.0.
 - **Branch + path coverage is opt-in**: Xdebug can see `if/else` branches and early returns, but only when PHPUnit runs with `--path-coverage`, or, for branches without paths, `--branch-coverage` / `branchCoverage="true"` (PHPUnit 13.2 and later; 11.5, 12.5 and 13.1 do not have it). Without either flag the clover totals show `conditionals="0"`, identical to PCOV. Whether `--branch-coverage` avoids the Xdebug 3.5 crash below is not tested. With the flag, the branch signal helps when preparing mutation testing; see "Branch and path coverage" below before enabling it.
 - **Cost**: ~2-3 min extra CI runtime across a typical 8-job matrix. For a sharded functional suite, measured on GitHub runners, one cell took 992–1392 s with Xdebug line coverage, 364–818 s with PCOV and 197–381 s without coverage.
 
+**Turn Xdebug off in jobs that collect no coverage.** `setup-php` with `coverage: xdebug` leaves it in `coverage` mode, where it slows every test although nothing is collected: 669 functional tests took 183 s, and 64 s with `XDEBUG_MODE=off` (nr_vault, 2026-12-25). The environment variable overrides the ini setting, so set it per matrix cell, for example `XDEBUG_MODE: ${{ matrix.coverage && 'coverage' || 'off' }}`. The functional test jobs of `netresearch/typo3-ci-workflows` do that.
+
 **When PCOV is still the right call:**
 - CI matrix has so many jobs (e.g. 20+ combinations) that the 2-5× coverage speed-up genuinely matters.
 - Coverage runs are gated (only on the default branch, not every PR).
