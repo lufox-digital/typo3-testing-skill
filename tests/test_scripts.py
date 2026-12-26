@@ -47,7 +47,20 @@ VERIFY_HARNESS = ROOT / "scripts" / "verify-harness.sh"
 BASH = shutil.which("bash") or "/bin/bash"
 
 ENV = {
-    **os.environ,
+    # An inherited GIT_DIR, set in a Git hook for example, would send the writes
+    # of the fixtures to the repository of the caller.
+    **{
+        name: value
+        for name, value in os.environ.items()
+        if name
+        not in {
+            "GIT_DIR",
+            "GIT_WORK_TREE",
+            "GIT_COMMON_DIR",
+            "GIT_INDEX_FILE",
+            "GIT_OBJECT_DIRECTORY",
+        }
+    },
     "GIT_CONFIG_GLOBAL": os.devnull,
     "GIT_CONFIG_NOSYSTEM": "1",
     "GIT_AUTHOR_NAME": "Test",
