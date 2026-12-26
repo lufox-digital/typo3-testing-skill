@@ -47,7 +47,20 @@ VERIFY_HARNESS = ROOT / "scripts" / "verify-harness.sh"
 BASH = shutil.which("bash") or "/bin/bash"
 
 ENV = {
-    **os.environ,
+    # An inherited GIT_DIR, set in a Git hook for example, would send the writes
+    # of the fixtures to the repository of the caller.
+    **{
+        name: value
+        for name, value in os.environ.items()
+        if name
+        not in {
+            "GIT_DIR",
+            "GIT_WORK_TREE",
+            "GIT_COMMON_DIR",
+            "GIT_INDEX_FILE",
+            "GIT_OBJECT_DIRECTORY",
+        }
+    },
     "GIT_CONFIG_GLOBAL": os.devnull,
     "GIT_CONFIG_NOSYSTEM": "1",
     "GIT_AUTHOR_NAME": "Test",
@@ -610,6 +623,19 @@ class ValidateSkillTest(TempDirTestCase):
         extra_front_matter: str = "",
         author_url: str = "https://www.netresearch.de/",
     ) -> None:
+        # Its own origin: without one the validator would read the repository name
+        # from a repository around the temporary directory.
+        for args in (
+            ["init", "-q"],
+            [
+                "remote",
+                "add",
+                "origin",
+                "https://github.com/netresearch/demo-skill.git",
+            ],
+        ):
+            result = run(["git", *args], cwd=self.project)
+            self.assertEqual(result.returncode, 0, result.stderr)
         body = "".join(
             f"Line {i} with several words in it.\n" for i in range(body_lines)
         )
@@ -649,6 +675,7 @@ class ValidateSkillTest(TempDirTestCase):
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertIn("SKILL.md body is", result.stdout)
         self.assertIn("Frontmatter has only name + description", result.stdout)
+        self.assertIn("name matches repo: netresearch/demo-skill", result.stdout)
 
     def test_lufox_author_url_passes(self) -> None:
         # Netresearch DTT GmbH was renamed Lufox Digital GmbH; both URLs pass.
