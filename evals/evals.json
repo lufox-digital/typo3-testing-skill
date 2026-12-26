@@ -901,6 +901,46 @@
           "The sudo-mode dialog uses .modal-sudo-mode-verification. Log in with the new password."
         ]
       }
+    },
+    {
+      "id": 40,
+      "name": "extension-update-without-composer",
+      "area": "release-testing",
+      "prompt": "We release a TYPO3 extension tomorrow. Between the last tag and now a service constructor got its arguments in a new order. Unit, functional and mutation tests are green and a fresh installation works. Some customers run TYPO3 without Composer. What do we still have to test, and how do we know that the test shows something?",
+      "assertions": [
+        {
+          "type": "content_regex",
+          "value": "(?i)(last|previous|published|old)[^.]{0,40}(release|version|archive)",
+          "description": "Starts from the last published release"
+        },
+        {
+          "type": "content_regex",
+          "value": "(?i)(without|before|no|not)[^.]{0,30}flush",
+          "description": "Checks the site before the caches are flushed"
+        },
+        {
+          "type": "content_regex",
+          "value": "(?i)container",
+          "description": "Names the compiled service container"
+        },
+        {
+          "type": "content_regex",
+          "value": "(?i)extension manager",
+          "description": "Covers the update through the Extension Manager"
+        },
+        {
+          "type": "content_regex",
+          "value": "(?i)(DependencyInjectionContainer|container)[^.]{0,120}(same|unchanged|still|compare|hash|sha256)",
+          "description": "Proves that the old container was in use"
+        }
+      ],
+      "samples": {
+        "passing": "Install the published archive of the last release in a TYPO3 without Composer, on the lowest and the highest supported version, and fill the caches with a page, the backend login and a command. Exchange the files without a flush and repeat the three checks: TYPO3 still uses the compiled service container of the old release. Compare the DependencyInjectionContainer file by sha256 before and after; if it is not the same, the step proves nothing. Then flush, go back, and repeat the update through the Extension Manager.",
+        "failing": [
+          "Install the new version on a fresh TYPO3 and run the acceptance tests.",
+          "Tell customers to empty all caches after the update from the last release, also after one in the Extension Manager."
+        ]
+      }
     }
   ]
 }
