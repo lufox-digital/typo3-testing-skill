@@ -487,7 +487,9 @@ docker run --rm --user 0 --cap-add NET_ADMIN --network container:<server> \
   every time.
 - Compare the file on the server with the source, by size and hash. The return value of the client
   alone does not show what the server kept.
-- Run the same cases without the delay as the control.
+- Run the same cases without the delay as the control. The delay stays on the server container after
+  the command has ended, so run the control first, or remove the delay with the same `docker run`
+  and `qdisc del dev eth0 root`, and measure the connection again.
 
 This is a test against a real service, so keep it out of the fast suite described above.
 

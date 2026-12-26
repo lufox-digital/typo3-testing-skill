@@ -957,13 +957,19 @@
           "type": "content_regex",
           "value": "(?i)(base_ref|base ref)[^.]{0,80}(empty|only|not (set|available))|(full|every|all)[^.]{0,60}(run|mutant|source|scope)",
           "description": "Names the cause"
+        },
+        {
+          "type": "content_regex",
+          "value": "(?i)merge_group\\b[^.]{0,60}(as a diff|diff run|like (a )?pull|condition)|(exclude|skip)[^.]{0,60}merge_group\\b|[!=]= ?['\"]merge_group['\"]",
+          "description": "Makes the queue run a diff run in the conditions, not only in the base"
         }
       ],
       "samples": {
         "passing": "In a merge_group event github.base_ref is empty, and your condition only treats pull_request as a diff run, so the queue mutates the full source. Use github.event.merge_group.base_sha as the base there and count merge_group as a diff run in the conditions of both steps.",
         "failing": [
           "Raise the job timeout to 180 minutes and lower minCoveredMsi.",
-          "The full run is too slow; give Infection more threads."
+          "The full run is too slow; give Infection more threads.",
+          "github.base_ref is empty in the queue. Use github.event.merge_group.base_sha as --git-diff-base. Keep the pull_request-only diff condition and the full run for other events."
         ]
       }
     },
