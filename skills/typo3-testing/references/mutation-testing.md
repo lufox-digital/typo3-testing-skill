@@ -945,6 +945,41 @@ from the diff was executed" does not appear when other, tested lines of the same
 this is how a declarations-only change in a tested class shows up. It is handled the same way:
 the job stays red and a reviewer confirms it.
 
+### In a Merge Queue
+
+The example above treats every event except `pull_request` as a full run. Added to a workflow
+that also starts on `merge_group`, it therefore mutates everything in the queue, and
+`github.base_ref` is empty there. In lufox-digital/typo3_http_guard the step took 40.6 minutes
+for 2,692 mutants on the pull request; in the queue it ran on all of `Classes/` and was cancelled
+after 72 minutes, twice, and the queue dropped the pull request
+([PR 64](https://github.com/lufox-digital/typo3_http_guard/pull/64) has the runs).
+
+When the job has to run in the queue because it is a required check, take the base from the event and count the queue as a diff
+run. Change these four places of the example, and give the step in
+[Quality Gate](#quality-gate) the condition of the full run:
+
+```yaml
+    # 1. the job limit
+    timeout-minutes: ${{ contains(fromJSON('["pull_request", "merge_group"]'), github.event_name) && 20 || 90 }}
+
+      # 2. and 3. the diff step; its script passes --git-diff-base="$DIFF_BASE"
+      - name: Mutate the changed lines (pull request, merge queue)
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        env:
+          DIFF_BASE: ${{ github.event.merge_group.base_sha || format('origin/{0}', github.base_ref) }}
+
+      # 4. the full run
+      - name: Full run with the MSI gate (schedule, manual)
+        if: github.event_name != 'pull_request' && github.event_name != 'merge_group'
+```
+
+Set the 20 minutes to more than your longest measured diff run: the 40.6 minutes above were a diff
+run too.
+
+Otherwise leave `merge_group` out of the workflow's triggers: the pull request has already measured
+the change. The job has to run in the queue only when it is a required check, and that has a price:
+a change of declarations only, which the diff step fails, then needs a bypass to merge.
+
 ### Quality Gate
 
 The MSI gate belongs to the full run on the default branch (schedule and manual dispatch):
@@ -1070,6 +1105,12 @@ creates, not only which survivors you read afterwards.
 - **The score of a diff run is not the project's score.** Quote the MSI of the scheduled full
   run. The diff run gates on its escaped and not covered counts: any escaped or not covered mutant
   in the changed lines fails it, and so does a run that generates no mutant.
+- **A project that applies its MSI threshold to the changed files has to expect a miss on a small
+  change.** A release pull request that touches a few classes is measured on those classes alone.
+  Example from lufox-digital/typo3_http_guard (Infection 0.35, PHP 8.5.14, threshold 90, the whole
+  of each changed file): four files, 409 mutants, MSI 88.51, failed. With more tests for the same
+  files it was 93.73. Run the mutation test on the changed files before you open the release pull
+  request, and close the gap with tests, not with the threshold.
 
 ## Directory Structure
 

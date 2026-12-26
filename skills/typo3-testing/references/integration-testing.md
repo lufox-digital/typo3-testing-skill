@@ -454,6 +454,45 @@ rather than reporting the behaviour as covered. A one-directional assertion
 documents half a rule, and the half it drops is usually the one a regression
 reintroduces.
 
+## Test an Upload Client Over a Connection With Delay
+
+Mocked responses and a server on the same machine hide faults that need time between two packets.
+A client that uploads to a real protocol server (FTP, FTPS, SFTP, a socket) therefore needs one
+test against a real server in a container with a delay on its network.
+
+Measured with libcurl 8.5.0 (OpenSSL 3.0.13) against vsftpd 3.0.5, which demanded TLS session
+reuse, uploads over `ftps` and `ftpes` with TLS 1.3:
+
+| Delay | File size | Failed uploads |
+|---|---|---|
+| none | 20,000 to 2,000,000 bytes | 0 of 80 |
+| 20 ms | 20,000 and 65,536 bytes | 61 of 64 |
+| 20 ms | 100,000 to 2,000,000 bytes | 0 of 96 |
+
+The server kept an incomplete or empty file each time. With uploads limited to TLS 1.2 none failed.
+
+Add the delay to the network interface of the server container, from a second container that shares
+its network and has `tc` (package `iproute2`):
+
+```bash
+docker run --rm --user 0 --cap-add NET_ADMIN --network container:<server> \
+  --entrypoint tc <image with iproute2> qdisc add dev eth0 root netem delay 20ms
+```
+
+- Run the client in another container on the same Docker network, and measure the time of a TCP
+  connection from there to the server, before and after the command. It has to grow by about 20 ms;
+  otherwise the test runs without a delay. Through a published port, a proxy on the host can accept
+  the connection and hide the delay.
+- Use several file sizes, small ones included, and repeat each one. A single large file passed here
+  every time.
+- Compare the file on the server with the source, by size and hash. The return value of the client
+  alone does not show what the server kept.
+- Run the same cases without the delay as the control. The delay stays on the server container after
+  the command has ended, so run the control first, or remove the delay with the same `docker run`
+  and `qdisc del dev eth0 root`, and measure the connection again.
+
+This is a test against a real service, so keep it out of the fast suite described above.
+
 ## Dependency Injection Pattern
 
 For services with HTTP dependencies, use constructor injection:
