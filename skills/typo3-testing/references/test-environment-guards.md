@@ -179,7 +179,7 @@ previous handler by reference so the closure can delegate to it, and match on bo
 
 ## GD/Imagick Extension Guard
 
-Tests of code that calls GD or Imagick itself must check for the extension. CI environments may not have image libraries installed. Do not use this guard for a test of `$file->process()`: that calls a program, see the next section, and a missing PHP extension would skip the test although the program is there.
+Tests of code that calls GD or Imagick itself must check for the extension. CI environments may not have image libraries installed. Do not use this guard for a test of `$file->process()`: that calls a program, see the next section, and a missing PHP extension would skip the test although the program is there. The exception is a test that registers the GD processor of the next section: it needs GD, so it keeps the guard.
 
 ```php
 protected function setUp(): void
@@ -248,9 +248,9 @@ Choose by what the test is about:
   here: GD copies no metadata, so the test passes with broken code.
 
 After the first CI run, compare the skipped tests with a run in the container
-(`runTests.sh -s functional`). Run both with `--display-skipped`, which prints
-the name and the reason of each one: two runs can skip different tests and show
-the same number.
+(`runTests.sh -s functional -- --display-skipped`). Give PHPUnit the same option in
+the CI job: it prints the name and the reason of each skipped test. Two runs can
+skip different tests and show the same number.
 
 ## Root User Guard for Permission Tests
 
