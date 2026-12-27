@@ -78,8 +78,23 @@ Automatic Analysis surfaces **every** issue — including CRITICAL-severity code
 (e.g. `php:S1192` duplicated literals, `php:S3011` `setAccessible()` in tests) — as a
 GitHub Checks **annotation**, *regardless* of whether the Quality Gate passes. A
 `failure`-level annotation is **not** the same as a failed gate. The **Quality Gate**
-(its configured new-code conditions) is the merge bar; non-gate code-smell annotations
-do not block a merge. Don't treat a passing-gate-with-annotations PR as "broken".
+(its configured new-code conditions) is the merge bar on GitHub; non-gate code-smell
+annotations do not block a merge there. Don't treat a passing-gate-with-annotations PR as
+"broken". But read the issues with the first query above as soon as SonarCloud has
+commented, before the test jobs end. `pr-merge.sh` of the git-workflow skill refuses a PR
+with a `failure`-level annotation (exit 2) until you fix the issue or accept it with
+`--accept-step-failures`, and a fix starts all checks again. It does not stop for a
+`warning`-level issue, so read those yourself.
+
+### SHA-1 and MD5 fail the gate, in tests too
+
+`php:S4790` reports `sha1()` and `md5()` as a vulnerability, also where a test only
+compares two files, unless `sonar.tests` covers the test. In new code this sets the
+Security rating to D and fails the gate (`lufox-digital/t3x-nr-llm#1585`). Compare with
+`hash('sha256', …)`, or compare the strings themselves where a failure message with
+binary data does not matter. Where TYPO3 itself defines the hash, for example the
+`identifier_hash` of `sys_file`, SHA-1 has to stay: set that issue to **Accept** in SonarCloud with this reason as the comment ("Safe"
+exists for security hotspots only). This needs the permission "Administer Issues".
 
 ## Don't SAST-edit template-synced files (exclude them instead)
 
