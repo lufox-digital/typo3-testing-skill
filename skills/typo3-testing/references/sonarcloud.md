@@ -87,11 +87,12 @@ with a `failure`-level annotation (exit 2) until you fix the issue or accept it 
 `--accept-step-failures`, and a fix starts all checks again. It does not stop for a
 `warning`-level issue, so read those yourself.
 
-### SHA-1 and MD5 fail the gate, in tests too
+### SHA-1 and MD5 can fail the gate, in tests too
 
 `php:S4790` reports `sha1()` and `md5()` as a vulnerability, also where a test only
 compares two files, unless `sonar.tests` covers the test. In new code this sets the
-Security rating to D and fails the gate (`lufox-digital/t3x-nr-llm#1585`). Compare with
+Security rating to D. That fails each gate that demands the Security rating A for new code
+(condition `new_security_rating`), as on `lufox-digital/t3x-nr-llm#1585`. Compare with
 `hash('sha256', …)`, or compare the strings themselves where a failure message with
 binary data does not matter. Where TYPO3 itself defines the hash, for example the
 `identifier_hash` of `sys_file`, SHA-1 has to stay: set that issue to **Accept** in
