@@ -65,8 +65,9 @@ For a **public** project, SonarCloud's web API is open — check the gate and is
 a PR without a token (useful for confirming a fix before relying on the PR decoration):
 
 ```bash
-# Unresolved issues on a PR (severity + rule + file)
-curl -s "https://sonarcloud.io/api/issues/search?componentKeys=ORG_PROJECT&pullRequest=PR&resolved=false&ps=50"
+# Unresolved issues on a PR (severity + rule + file). 500 is the largest page:
+# if "total" in the answer is higher, repeat the call with &p=2.
+curl -s "https://sonarcloud.io/api/issues/search?componentKeys=ORG_PROJECT&pullRequest=PR&resolved=false&ps=500"
 
 # Quality Gate status for a PR
 curl -s "https://sonarcloud.io/api/qualitygates/project_status?projectKey=ORG_PROJECT&pullRequest=PR"
@@ -93,8 +94,9 @@ compares two files, unless `sonar.tests` covers the test. In new code this sets 
 Security rating to D and fails the gate (`lufox-digital/t3x-nr-llm#1585`). Compare with
 `hash('sha256', …)`, or compare the strings themselves where a failure message with
 binary data does not matter. Where TYPO3 itself defines the hash, for example the
-`identifier_hash` of `sys_file`, SHA-1 has to stay: set that issue to **Accept** in SonarCloud with this reason as the comment ("Safe"
-exists for security hotspots only). This needs the permission "Administer Issues".
+`identifier_hash` of `sys_file`, SHA-1 has to stay: set that issue to **Accept** in
+SonarCloud with this reason as the comment ("Safe" exists for security hotspots only).
+This needs the permission "Administer Issues".
 
 ## Don't SAST-edit template-synced files (exclude them instead)
 
