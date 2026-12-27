@@ -64,6 +64,51 @@ state over B's committed value. Check that locks remain owned until the actual
 outer commit, not merely a helper return or savepoint release. Avoid assertions
 based solely on call order or a lucky scheduler interleaving.
 
+### Sweep the interleavings of a check followed by a write
+
+For code that reads rows, asks a remote service and then writes, one chosen
+interleaving misses most of the windows. Run the first action once per
+position and put the complete second action in front of position N, on its own
+connection to the same SQLite file:
+
+1. Add a Doctrine DBAL middleware that counts the statements of the first
+   action and also each `Beginning transaction` message
+   (`Doctrine\DBAL\Logging\Middleware` with a small logger is enough; it logs
+   before it executes). Let the test double of the remote service increase the
+   same counter before it answers, so that the position in front of the remote
+   call is swept too. With the ORM, the position in front of
+   `Beginning transaction` is the window between the last read and the writes
+   of `flush()`.
+2. For N = 1 to the last position, seed the database, start the first action,
+   and run the second one when the counter reaches N, if no transaction is open
+   at the driver. Track this in the logger: open after `Beginning transaction`,
+   closed after the commit or rollback. Do not use
+   `Connection::isTransactionActive()`: it is already true when
+   `Beginning transaction` is logged, so the most important window would be
+   skipped. Record a position inside a transaction as skipped, not as passed.
+3. Group the runs by final rows and result. Each group that breaks the
+   invariant names the position in front of which it happens.
+4. Run the same sweep on the code before the fix. It has to show the defect.
+
+This is deterministic and finds the windows, but not lock behavior. Test the
+skipped positions inside a transaction with two processes.
+
+**A stubbed entity manager hides two defects of this class.** Doctrine returns
+the loaded entity again from a later `findBy()` and does not update it, so
+field values that another request changed stay invisible until `refresh()`. The
+query itself still runs: new rows appear, and rows that were deleted or no
+longer match are missing. And when `flush()` is a stub without an effect, a
+test passes although the code never saves.
+
+1. Let the stub keep a stored copy that `flush()` writes and `refresh()` reads.
+2. Let `findBy()` select the rows by the stored copy, so that a row that is
+   deleted or no longer matches is missing. For the same row it returns the
+   same entity object each time, with its old field values.
+3. Let the test change the stored copy between the first read and `refresh()`,
+   as the other request does.
+4. Remove the `flush()` call and the `refresh()` call from the code under test,
+   one at a time, and watch a test fail each time.
+
 ## Report the Evidence at Its Actual Scope
 
 Record the implementation revision, backend, tested boundary/interleaving,
