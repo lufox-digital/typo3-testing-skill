@@ -80,7 +80,8 @@ def fetch(url: str) -> tuple[int, str, str, bytes]:
         with answer:
             head = answer.headers
             kind = head.get("Content-Type", "")
-            return answer.status, head.get("Location", ""), kind, answer.read()
+            status = answer.status or 0
+            return status, head.get("Location", ""), kind, answer.read()
     except (OSError, http.client.HTTPException) as error:
         return 0, str(error), "", b""
 
@@ -159,6 +160,15 @@ def is_html(kind: str) -> bool:
     return not kind or "html" in kind.lower()
 
 
+def read_answer(
+    status: int, location: str, kind: str, body: bytes
+) -> tuple[bool, list[str]]:
+    """Whether the answer is a page, and the links to follow."""
+    if status == 200 and is_html(kind):
+        return True, parse(body.decode("utf-8", "replace")).links
+    return False, [location] if status in {301, 302, 303, 307, 308} else []
+
+
 def crawl(base: str, limit: int) -> list[str]:
     todo, seen, pages = ["/"], {"/"}, []
     start = ""
@@ -168,13 +178,9 @@ def crawl(base: str, limit: int) -> list[str]:
         requests -= 1
         path = todo.pop(0)
         status, location, kind, body = fetch(base + path)
-        if status == 200 and is_html(kind):
+        is_page, links = read_answer(status, location, kind, body)
+        if is_page:
             pages.append(path)
-            links = parse(body.decode("utf-8", "replace")).links
-        elif status in {301, 302, 303, 307, 308}:
-            links = [location]
-        else:
-            links = []
         start = start or f"/ answers {status or 'nothing'} {location}".rstrip()
         for new in paths_on_host(base, path, links):
             if new not in seen:
