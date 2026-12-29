@@ -13,6 +13,22 @@ constructor, a factory method, `Configuration/Services.yaml` or `Services.php`.
 git diff "$(git describe --tags --abbrev=0)" -- Classes Configuration/Services.yaml Configuration/Services.php
 ```
 
+Leave the test out when the extension supports only installations with Composer,
+because Composer changes the cache identifier with every update. One of these two
+has to show it:
+
+- The manual or the README of the extension, or of an extension that it requires,
+  rules out installations without Composer.
+- The manual or the README of the extension lists Composer, or a TYPO3 installed
+  with Composer, as a requirement. In addition, neither the manual nor the README
+  of the extension describes another way to install it: from the TYPO3 Extension
+  Repository, by an upload in the Extension Manager, or by a copy in
+  `typo3conf/ext`.
+
+A text that only recommends Composer does not count, and neither does a library
+that Composer installs. Name the place of the statement in the release pull
+request.
+
 ## Contents
 
 - [Why the Old Container Stays](#why-the-old-container-stays)
