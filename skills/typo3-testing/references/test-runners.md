@@ -486,7 +486,8 @@ too). CI remains authoritative — treat the rsynced `.Build` as a local fast pa
 not a substitute for the CI matrix.
 
 This holds for every local result: CI decides, and a local run or DDEV is for finding the
-cause.
+cause. A green job decides only when it ran the test, so compare the number of tests in its
+log. When a test fails only locally, compare the two environments first.
 
 ### A `.Build` also pins a PHP version, which can make one suite unrunnable
 

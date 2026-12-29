@@ -176,8 +176,9 @@ cleared. Then run two mutations: a wrong key, and no cache at all.
   file in a `finally` block. A script that stops at its second mutation otherwise leaves
   the first one in the code.
 - Give the copy a file name of its own for each run. `cp file dir/bak` copies into `bak`
-  when a directory of that name exists. Give each agent that works at the same time a
-  directory of its own.
+  when a directory of that name exists. Agents that
+  work at the same time each need a worktree of their own: in a shared one, the second agent
+  copies the mutation of the first and restores it later.
 - In Python, switch the bytecode cache off (`PYTHONDONTWRITEBYTECODE=1`) and delete
   `__pycache__` before and after. An old `.pyc` file can run the mutation again.
 - At the end, compare the checksum of each file with its copy, and run the full suite.

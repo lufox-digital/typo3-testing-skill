@@ -83,7 +83,8 @@ as an empty flag list (chrome-devtools-mcp 1.10.1).
   (`references/screenshots.md`) owns the screenshot rules.
 - **Sharp screenshots.** In headless Chromium, text at a scale of 1 can look doubled.
   Set `deviceScaleFactor: 2`, start the browser with `--font-render-hinting=none`, and
-  run `await page.evaluate(() => document.fonts.ready)` before the picture. The image is
+  run `await page.evaluate(() => document.fonts.ready)` before the picture, for a backend
+  module in the frame of `#typo3-contentIframe` too. The image is
   then twice as high and wide, so compare it with twice the height that you meant.
 - **Stored values without the edit form.** An edit link carries a token that
   expires, and the form is a write path. To read what a record holds, call
