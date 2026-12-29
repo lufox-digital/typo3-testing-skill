@@ -43,11 +43,14 @@ class ComparePagesTest(unittest.TestCase):
     def setUp(self) -> None:
         self.site: dict[str, tuple[int, str | bytes]] = {}
         self.auth: str | None = None
+        self.cut_off = False
+        self.requested: list[str] = []
         self.content_type = "text/html; charset=utf-8"
         case = self
 
         class Handler(http.server.BaseHTTPRequestHandler):
             def do_GET(self):
+                case.requested.append(self.path)
                 status, body = case.site.get(self.path, (404, page("Not found")))
                 if case.auth and self.headers.get("Authorization") != case.auth:
                     status, body = 401, ""
@@ -56,6 +59,8 @@ class ComparePagesTest(unittest.TestCase):
                     self.send_header("Location", str(body))
                     body = ""
                 self.send_header("Content-Type", case.content_type)
+                if case.cut_off:
+                    self.send_header("Content-Length", "99999")
                 self.end_headers()
                 self.wfile.write(body if isinstance(body, bytes) else body.encode())
 
@@ -215,6 +220,38 @@ class ComparePagesTest(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 1)
 
+    def test_link_in_a_template_is_not_visible(self):
+        link = '<template><a href="/{}">y</a><img alt="{}"></template>'
+        self.site["/a"] = (200, page("x", links=link.format("old", "old")))
+        self.snap("before")
+        self.site["/a"] = (200, page("x", links=link.format("new", "new")))
+        self.snap("after")
+        self.assertEqual(self.diff().returncode, 0)
+
+    def test_type_of_a_button_can_be_in_capitals(self):
+        button = '<input type="SUBMIT" value="{}">'
+        self.site["/a"] = (200, page("x", links=button.format("Send")))
+        self.snap("before")
+        self.site["/a"] = (200, page("x", links=button.format("Delete")))
+        self.snap("after")
+        self.assertEqual(self.diff().returncode, 1)
+
+    def test_plain_text_has_no_tags(self):
+        self.content_type = "text/plain"
+        self.site["/a"] = (200, "<script>old</script>")
+        self.snap("before")
+        self.site["/a"] = (200, "<script>new</script>")
+        self.snap("after")
+        self.assertEqual(self.diff().returncode, 1)
+
+    def test_removed_mark_is_no_new_mark(self):
+        second = '<script src="/x.js?1790000010"></script>'
+        self.site["/a"] = (200, page("x", links=second))
+        self.snap("before")
+        self.site["/a"] = (200, page("x"))
+        self.snap("after")
+        self.assertIn("0 pages (new mark), not shown for 2", self.diff().stdout)
+
     def test_page_without_mark_is_reported_as_not_shown(self):
         self.site["/a"] = (200, "<html><body>static</body></html>")
         self.snap("before")
@@ -230,6 +267,28 @@ class ComparePagesTest(unittest.TestCase):
     def test_missing_snapshot_cannot_be_compared(self):
         self.snap("before")
         self.assertEqual(self.diff().returncode, 2)
+
+    def test_damaged_snapshot_cannot_be_compared(self):
+        self.snap("before")
+        self.snap("after")
+        for text in ("[]", '{"/": {}}', '{"/": 1}'):
+            (self.dir / "after" / "index.json").write_text(text)
+            result = self.diff()
+            self.assertEqual(result.returncode, 2, text)
+            self.assertIn("cannot read the snapshots", result.stderr)
+
+    def test_answer_that_breaks_off_is_no_answer(self):
+        self.cut_off = True
+        for status in (200, 500):
+            self.site = {"/": (status, page("x")), "/a": (status, page("x"))}
+            result = self.run_script("snap", self.base, self.list, self.dir / "x")
+            self.assertEqual((result.returncode, result.stderr), (2, ""))
+            self.assertIn("2x no answer", result.stdout)
+
+    def test_entry_that_stands_twice_is_requested_once(self):
+        self.list.write_text("/a\n/\n/a\n")
+        self.snap("before")
+        self.assertEqual(sorted(self.requested), ["/", "/a"])
 
     def test_snap_without_an_answer_fails(self):
         result = self.run_script(
@@ -276,6 +335,22 @@ class ComparePagesTest(unittest.TestCase):
         self.assertEqual(self.run_script("crawl", self.base, self.list).returncode, 0)
         self.assertEqual(self.list.read_text(), "/de/\n")
 
+    def test_crawl_ends_in_a_chain_of_redirects(self):
+        self.site["/"] = (200, page("Start", links='<a href="/r0">r</a>'))
+        for number in range(100):
+            self.site[f"/r{number}"] = (301, f"/r{number + 1}")
+        result = self.run_script("crawl", self.base, self.list, "--max", 2)
+        self.assertEqual(result.returncode, 0)
+        self.assertIn("stopped after 20 requests", result.stderr)
+        self.assertEqual(len(self.requested), 20)
+        self.assertEqual(self.list.read_text(), "/\n")
+
+    def test_crawl_accepts_a_page_without_a_closing_tag(self):
+        self.site["/"] = (200, '<HTML><a href="/fish&amp;amp;chips">f</a>')
+        self.site["/fish&amp;chips"] = (200, page("Fish").upper())
+        self.assertEqual(self.run_script("crawl", self.base, self.list).returncode, 0)
+        self.assertEqual(self.list.read_text(), "/\n/fish&amp;chips\n")
+
     def test_crawl_names_the_reason_when_it_finds_no_page(self):
         self.site = {}
         result = self.run_script("crawl", self.base, self.list)
@@ -303,6 +378,18 @@ class ComparePagesTest(unittest.TestCase):
             "snap", self.base, self.list, out, PAGES_AUTH="user:pass"
         )
         self.assertIn("2x 200", allowed.stdout)
+
+    def test_password_is_not_sent_without_encryption(self):
+        for command in (("snap", self.dir / "before"), ("crawl",)):
+            result = self.run_script(
+                command[0],
+                "http://www.example.invalid",
+                self.list,
+                *command[1:],
+                PAGES_AUTH="user:pass",
+            )
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("PAGES_AUTH needs an https address", result.stderr)
 
 
 if __name__ == "__main__":

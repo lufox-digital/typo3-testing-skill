@@ -167,25 +167,27 @@ it writes.
 
 For an update that must not change a page, such as a security fix of a library,
 compare many pages. The script `scripts/compare-pages.py` of this skill sends only
-GET requests. Call it by its full path. `DIR` below is a directory outside the project.
+GET requests. `SCRIPT` below is its full path, and `DIR` is a directory outside the project.
 
 1. Before the rollout, collect the paths and store the pages twice:
 
    ```bash
-   python3 compare-pages.py crawl https://www.example.org DIR/paths.txt --max 150
-   python3 compare-pages.py snap https://www.example.org DIR/paths.txt DIR/before
-   python3 compare-pages.py snap https://www.example.org DIR/paths.txt DIR/before2
-   python3 compare-pages.py diff DIR/before DIR/before2
+   python3 SCRIPT crawl https://www.example.org DIR/paths.txt --max 150
+   python3 SCRIPT snap https://www.example.org DIR/paths.txt DIR/before
+   python3 SCRIPT snap https://www.example.org DIR/paths.txt DIR/before2
+   python3 SCRIPT diff DIR/before DIR/before2
    ```
 
    The last command shows what differs without a rollout. It has to exit with 0. If
    it does not, it names the pages that change by themselves, 20 of them unless you
-   pass `--show N`. Take these out of `paths.txt` and store the pages again.
+   pass `--show N`. Take these out of `paths.txt` and store the pages again. The last
+   line has to say `0 pages (new mark)`. Otherwise the mark changes without a rollout
+   and proves nothing: name another one with `--mark` (see step 3).
 2. After the rollout and its cache flush, store the pages once more and compare them:
 
    ```bash
-   python3 compare-pages.py snap https://www.example.org DIR/paths.txt DIR/after
-   python3 compare-pages.py diff DIR/before DIR/after
+   python3 SCRIPT snap https://www.example.org DIR/paths.txt DIR/after
+   python3 SCRIPT diff DIR/before DIR/after
    ```
 
 3. Read the last line before you use the result. Only a page with a *new mark* was
@@ -203,8 +205,9 @@ files of another project on the same host. The result held for 65 pages.
 
 *Other markup only* lists pages whose text is equal and whose HTML differs. A page with
 a form does this on each request, because its hidden fields hold a new token. Compare
-the two stored files of one page without a form before you call the difference harmless;
-`index.json` in each directory names the file of a path.
+the two stored files of each listed page before you call the difference harmless, also of
+a page with a form: its address or its script can change next to the token. `index.json`
+in each directory names the file of a path.
 
 A staging system often holds an older database. Its pages then differ from the live
 site by content, and the comparison between the two shows nothing about the update.

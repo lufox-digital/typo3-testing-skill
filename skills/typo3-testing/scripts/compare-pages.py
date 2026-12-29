@@ -14,8 +14,9 @@
 BASE is the scheme and the host, for example https://www.example.org. "crawl" and
 "snap" only send GET requests, at most four at a time. "snap" stores a redirect as a
 redirect. "crawl" leaves out query strings, so add an address such as
-/index.php?id=2 to LIST by hand. For a site behind HTTP basic authentication, set
-PAGES_AUTH=user:password in the environment.
+/index.php?id=2 to LIST by hand. It stops after ten requests for each page of --max.
+For a site behind HTTP basic authentication, set PAGES_AUTH=user:password in the
+environment. The password is sent over https only, or to this computer.
 
 "diff" compares the status, the redirect target, the content type, and the visible
 text with the targets of the links. It also counts the pages with the same text whose
@@ -39,7 +40,6 @@ import collections
 import concurrent.futures
 import difflib
 import hashlib
-import html
 import http.client
 import json
 import os
@@ -52,6 +52,7 @@ from pathlib import Path
 from urllib.parse import quote, urljoin, urlsplit
 
 DEFAULT_MARK = r"\.(?:css|js)\?(\d{9,11})\b"
+LOCAL = {"localhost", "127.0.0.1", "::1"}
 NO_PAGE = re.compile(
     r"^/(typo3|fileadmin|_assets|typo3temp)(/|$)"
     r"|\.(pdf|jpe?g|png|gif|svg|webp|zip|docx?|xlsx?|ics|vcf|mp4)$",
@@ -72,12 +73,14 @@ def fetch(url: str) -> tuple[int, str, str, bytes]:
         token = base64.b64encode(auth.encode()).decode()
         request.add_header("Authorization", f"Basic {token}")
     try:
-        with urllib.request.build_opener(NoRedirect).open(request, timeout=40) as r:
-            return r.status, "", r.headers.get("Content-Type", ""), r.read()
-    except urllib.error.HTTPError as error:
-        head = error.headers
-        kind = head.get("Content-Type", "")
-        return error.code, head.get("Location", ""), kind, error.read()
+        try:
+            answer = urllib.request.build_opener(NoRedirect).open(request, timeout=40)
+        except urllib.error.HTTPError as error:
+            answer = error
+        with answer:
+            head = answer.headers
+            kind = head.get("Content-Type", "")
+            return answer.status, head.get("Location", ""), kind, answer.read()
     except (OSError, http.client.HTTPException) as error:
         return 0, str(error), "", b""
 
@@ -86,6 +89,7 @@ class Text(HTMLParser):
     """The words, link targets and image texts of a page, in order."""
 
     SILENT = frozenset({"script", "style", "noscript", "template"})
+    BUTTONS = frozenset({"submit", "button", "reset"})
 
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
@@ -97,12 +101,14 @@ class Text(HTMLParser):
         values = dict(attrs)
         if tag in self.SILENT:
             self.hidden += 1
+        if self.hidden:
+            return
         if tag == "a" and values.get("href"):
             self.links.append(values["href"])
             self.words.append(f"[a {values['href']}]")
         if tag == "img" and values.get("alt"):
             self.words.append(f"[img {values['alt']}]")
-        if tag == "input" and values.get("type") in {"submit", "button", "reset"}:
+        if tag == "input" and (values.get("type") or "").lower() in self.BUTTONS:
             self.words.append(f"[button {values.get('value')}]")
 
     def handle_endtag(self, tag):
@@ -121,6 +127,13 @@ def parse(body: str) -> Text:
     return text
 
 
+def words(page: dict) -> list[str]:
+    """The visible words of a stored page. Only HTML has tags to leave out."""
+    if is_html(page.get("type", "")):
+        return parse(page["body"]).words
+    return page["body"].split()
+
+
 def markup(body: str) -> str:
     body = re.sub(r'nonce="[^"]*"', 'nonce=""', body)
     body = re.sub(r"\?\d{9,11}\b", "", body)
@@ -132,7 +145,7 @@ def paths_on_host(base: str, path: str, links: list[str]) -> list[str]:
     paths = []
     for link in links:
         try:
-            target = urlsplit(urljoin(base + path, html.unescape(link)))
+            target = urlsplit(urljoin(base + path, link))
         except ValueError:
             continue
         found = target.path or "/"
@@ -141,13 +154,21 @@ def paths_on_host(base: str, path: str, links: list[str]) -> list[str]:
     return paths
 
 
+def is_html(kind: str) -> bool:
+    """An answer without a type counts as HTML."""
+    return not kind or "html" in kind.lower()
+
+
 def crawl(base: str, limit: int) -> list[str]:
     todo, seen, pages = ["/"], {"/"}, []
     start = ""
-    while todo and len(pages) < limit:
+    # A redirect is no page, so the number of pages alone would never end a chain of them.
+    requests = 10 * limit
+    while todo and len(pages) < limit and requests:
+        requests -= 1
         path = todo.pop(0)
-        status, location, _, body = fetch(base + path)
-        if status == 200 and b"</html>" in body:
+        status, location, kind, body = fetch(base + path)
+        if status == 200 and is_html(kind):
             pages.append(path)
             links = parse(body.decode("utf-8", "replace")).links
         elif status in {301, 302, 303, 307, 308}:
@@ -161,6 +182,8 @@ def crawl(base: str, limit: int) -> list[str]:
                 todo.append(new)
     if not pages:
         print(f"no page found: {start}", file=sys.stderr)
+    elif not requests:
+        print(f"stopped after {10 * limit} requests", file=sys.stderr)
     return pages
 
 
@@ -175,7 +198,7 @@ def snap(base: str, paths: list[str], out: Path) -> dict[str, dict]:
         return path, {**answer, "file": name}
 
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
-        index = dict(pool.map(one, paths))
+        index = dict(pool.map(one, dict.fromkeys(paths)))
     (out / "index.json").write_text(json.dumps(index, indent=1))
     return index
 
@@ -228,7 +251,7 @@ def mark_kind(mark: str, was: str, now: str) -> str:
     marks = set(re.findall(mark, now))
     if not marks:
         return "none"
-    return "old" if marks == set(re.findall(mark, was)) else "new"
+    return "new" if marks - set(re.findall(mark, was)) else "old"
 
 
 def print_changes(
@@ -244,8 +267,8 @@ def print_changes(
 def diff(before: Path, after: Path, mark: str, show: int) -> int:
     try:
         old, new = load(before), load(after)
-    except (OSError, ValueError) as error:
-        print(f"cannot read the snapshots: {error}", file=sys.stderr)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
+        print(f"cannot read the snapshots: {error!r}", file=sys.stderr)
         return 2
     if reason := obstacle(old, new):
         print(reason, file=sys.stderr)
@@ -261,7 +284,7 @@ def diff(before: Path, after: Path, mark: str, show: int) -> int:
             print(f"{path}: {a['answer']} -> {b['answer']}")
         if (a["status"], a["location"]) != (b["status"], b["location"]):
             continue
-        x, y = parse(a["body"]).words, parse(b["body"]).words
+        x, y = words(a), words(b)
         if x != y:
             other["text"].append(path)
             changes.update(changed_places(x, y))
@@ -302,6 +325,14 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "diff":
         return diff(args.before, args.after, args.mark, args.show)
     base = args.base.rstrip("/")
+    target = urlsplit(base)
+    if (
+        os.environ.get("PAGES_AUTH")
+        and target.scheme != "https"
+        and target.hostname not in LOCAL
+    ):
+        print("PAGES_AUTH needs an https address", file=sys.stderr)
+        return 2
     if args.command == "crawl":
         args.list.parent.mkdir(parents=True, exist_ok=True)
         pages = crawl(base, args.max)
