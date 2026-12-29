@@ -712,6 +712,7 @@ Changes are proposed as pull requests against `main`. New or changed behaviour o
 ```bash
 python3 tests/test_scripts.py
 python3 tests/test_crash_evidence.py
+python3 tests/test_compare_pages.py
 ```
 
 What the tests cover:
@@ -722,14 +723,15 @@ What the tests cover:
 - Checkpoints TT-105 and TT-106 in `skills/typo3-testing/checkpoints.yaml`, run as the assessment runner runs them (including a `minMsi` with whitespace before the colon, a config that declares only `minCoveredMsi`, the higher of the two thresholds being judged, and commented-out thresholds being ignored), and a guard that no checkpoint uses the `expected:` field, which the runner does not read.
 - `Build/Scripts/validate-skill.sh` and `scripts/verify-harness.sh`.
 - `tests/test_crash_evidence.py`: real SQLite controls distinguish handled-exception compensation from abrupt worker loss, expose an unaudited historical version behind a newer audited value, and check a transaction at the same termination boundary. These fixture controls establish neither TYPO3/PHP conformance nor agent behavior. POSIX verifies `SIGKILL`; other platforms only verify a live worker before termination and an unsuccessful exit afterwards.
+- `tests/test_compare_pages.py`: `skills/typo3-testing/scripts/compare-pages.py` against a local web server: the difference in text, links, redirect target and content type, pages rendered before and after a rollout, snapshots that cannot be compared, and the crawl.
 
 The templates under `skills/typo3-testing/assets/` have no tests here; they run in the extensions they are copied into.
 
-A passing run prints a dot per test and ends with `OK` and exit code 0. A failure prints `FAIL:` or `ERROR:` with the test class and name and the assertion that failed (most assertions add the script's output), and the exit code is 1. CI includes both files through `tests/*.py` in the Skill Tests workflow (`.github/workflows/tests.yml`) on every pull request and every push to `main`.
+A passing run prints a dot per test and ends with `OK` and exit code 0. A failure prints `FAIL:` or `ERROR:` with the test class and name and the assertion that failed (most assertions add the script's output), and the exit code is 1. CI includes all files through `tests/*.py` in the Skill Tests workflow (`.github/workflows/tests.yml`) on every pull request and every push to `main`.
 
 ### Dependencies
 
-- **Skill**: the instructions and references have no runtime dependency. The helper scripts need Bash and `grep`; `setup-testing.sh` calls `composer`, `generate-test.sh` calls `php`, and `validate-setup.sh` looks for `docker`. The templates under `skills/typo3-testing/assets/` declare the packages they need (for example `assets/Build/playwright/package.json`); those are installed in the user's extension, not here.
+- **Skill**: the instructions and references have no runtime dependency. The helper scripts need Bash and `grep`; `setup-testing.sh` calls `composer`, `generate-test.sh` calls `php`, `validate-setup.sh` looks for `docker`, and `compare-pages.py` needs Python 3.11 or later. The templates under `skills/typo3-testing/assets/` declare the packages they need (for example `assets/Build/playwright/package.json`); those are installed in the user's extension, not here.
 - **Composer**: `composer.json` requires `netresearch/composer-agent-skill-plugin` for installation through Composer. No `composer.lock` is committed; `Build/Scripts/validate-skill.sh` fails when one exists.
 - **Development and CI tools**: pre-commit hooks are pinned by `rev:` in `.pre-commit-config.yaml`. CI tools come from the shared workflows in `netresearch/.github`, `netresearch/skill-repo-skill` and `netresearch/typo3-ci-workflows`, which this repository calls at `@main` and which pin every action by commit SHA.
 - **Updates**: Renovate (`renovate.json`, the organisation preset `lufox-digital/renovate-config`) opens update pull requests. For pull requests opened by Renovate or Dependabot, `auto-merge-deps.yml` approves them and enables auto-merge through the shared workflow, unless they carry the label `deps-major` or `deps-no-automerge`.

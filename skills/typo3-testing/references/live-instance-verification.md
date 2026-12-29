@@ -163,6 +163,59 @@ it writes.
   Fill the column until it scrolls, then measure the element's
   `getBoundingClientRect().height` and check that its buttons are visible.
 
+## Compare pages before and after a rollout
+
+For an update that must not change a page, such as a security fix of a library,
+compare many pages. The script `scripts/compare-pages.py` of this skill sends only
+GET requests. `SCRIPT` below is its full path, and `DIR` is a directory outside the project.
+
+1. Before the rollout, collect the paths and store the pages twice:
+
+   ```bash
+   python3 SCRIPT crawl https://www.example.org DIR/paths.txt --max 150
+   python3 SCRIPT snap https://www.example.org DIR/paths.txt DIR/before
+   python3 SCRIPT snap https://www.example.org DIR/paths.txt DIR/before2
+   python3 SCRIPT diff DIR/before DIR/before2
+   ```
+
+   `crawl` leaves out query strings: add an address such as `/index.php?id=2` to
+   `paths.txt` by hand before the first `snap`.
+
+   The last command shows what differs without a rollout. It has to exit with 0. If
+   it does not, it names the pages that change by themselves, 20 of them unless you
+   pass `--show N`. Take these out of `paths.txt` and store the pages again. The last
+   line has to say `0 pages (new mark)`. Otherwise the mark changes without a rollout
+   and proves nothing: name another one with `--mark` (see step 3).
+2. After the rollout and its cache flush, store the pages once more and compare them:
+
+   ```bash
+   python3 SCRIPT snap https://www.example.org DIR/paths.txt DIR/after
+   python3 SCRIPT diff DIR/before DIR/after
+   ```
+
+3. Read the last line before you use the result. Only a page with a *new mark* was
+   rendered after the rollout. The mark is the timestamp that TYPO3 appends to CSS and
+   JavaScript files.
+   - *No mark:* the page is a static file, comes from another application, or loads
+     its assets without a timestamp. Leave it out of the number that you report.
+   - *Old mark:* the page can come from an old cache, or the rollout did not write the
+     asset files again. Find out which of the two holds. If it is the cache, flush it
+     and repeat step 2. If it is the asset files, name another value that changes with
+     each rollout, with `--mark REGEX` and one group.
+
+On one site, 150 of 150 pages were equal after a rollout, and 85 of them were static
+files of another project on the same host. The result held for 65 pages.
+
+*Other markup only* lists pages whose text is equal and whose HTML differs. A page with
+a form does this on each request, because its hidden fields hold a new token. Compare
+the two stored files of each listed page before you call the difference harmless, also of
+a page with a form: its address or its script can change next to the token. `index.json`
+in each directory names the file of a path.
+
+A staging system often holds an older database. Its pages then differ from the live
+site by content, and the comparison between the two shows nothing about the update.
+Compare the same system before and after.
+
 ## The report
 
 State the URL, the instance (local, staging, production) with its TYPO3
