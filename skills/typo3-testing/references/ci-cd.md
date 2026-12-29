@@ -936,7 +936,7 @@ on:
   push:
     branches: [ develop ]
 
-# Run all checks, allow failures
+# Run all checks, allow failures (only as the last step: ci-debugging.md, "A cell that is red on every run")
 jobs:
   experimental:
     continue-on-error: true
@@ -1085,6 +1085,9 @@ when that session **expires** (no fresh upload within the retention window),
 the flag silently contributes 0/0 lines and the project number collapses to
 the remaining flags. The repo then *looks* like it lost coverage with no code
 change.
+
+The same question comes before work on any other number. Which sources feed it, which of
+them expired, and what does the total count? Ask the backend for each source first.
 
 Before writing tests to close a coverage gap, verify each flag is alive:
 

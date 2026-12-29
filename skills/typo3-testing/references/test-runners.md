@@ -485,6 +485,12 @@ run the static analyzer **after** the tests are written (test files are analyzed
 too). CI remains authoritative — treat the rsynced `.Build` as a local fast path,
 not a substitute for the CI matrix.
 
+This holds for every local result: CI decides, and a local run or DDEV is for finding the
+cause. A green job decides only for the test that it really ran: compare the numbers of
+tests, assertions and skipped tests in its log. It also decides only for its own database
+and versions. A green run on SQLite does not clear a failure on MariaDB, see the note on
+strict mode in [functional-testing.md](functional-testing.md#phpunit-xml-buildphpunitfunctionaltestsxml).
+
 ### A `.Build` also pins a PHP version, which can make one suite unrunnable
 
 Compatibility is not only about library versions. `composer install` writes

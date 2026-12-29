@@ -16,6 +16,17 @@ When tests fail in CI across multiple TYPO3 versions, **always check error messa
 | Deprecated function warning | Fatal: undefined method | Removed API |
 | Test passes | `RuntimeException` in DI container | Singleton resolution order changed |
 
+## A cell that is red on every run
+
+Do not call it "expected". Read the log of each run and reproduce the failure on your
+computer, because one place can hide several causes. Then take the first of these steps
+that is possible:
+
+1. Correct the cause.
+2. When it cannot be corrected, take the cell out with `matrix.exclude` and write the
+   reason next to it.
+3. `continue-on-error` comes last, because the cell then looks green.
+
 ## Debugging Checklist
 
 1. **Get error counts per matrix:**

@@ -1156,6 +1156,30 @@ test('sends correct request payload', async ({ page, backend }) => {
 });
 ```
 
+### Assert That Something Did Not Happen
+
+Count the attempts, not the successes. A list of successful responses is also empty when
+the page sent the request and the server refused it:
+
+```typescript
+const saves: string[] = [];
+page.on('request', (request) => {
+  if (request.method() === 'POST' && request.url().includes('/save')) saves.push(request.url());
+});
+await page.getByRole('button', { name: 'Cancel' }).click();
+await expect(page.getByRole('dialog')).toBeHidden(); // the visible end of the action
+await page.waitForTimeout(1000); // the time that this test observes
+expect(saves).toEqual([]);
+```
+
+Do not wait with `networkidle` here: it returns before a late request is sent, and the test
+then passes although the page saved. The test proves only that no request went out in the
+observed time. When the page saves after a delay, move its timer past this delay with
+`page.clock` instead of the fixed wait. Run the test once with the Save button instead of
+Cancel. The list must then hold one entry, otherwise the test proves nothing.
+
+A filter for the result belongs into a test that waits for a success.
+
 ### AJAX Timeout and Error Handling
 
 ```typescript
