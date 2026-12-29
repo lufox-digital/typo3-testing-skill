@@ -7,7 +7,7 @@ The strict loop used for bug fixes and new features. Prevents "tested and verifi
 
 ## The Non-Negotiable Loop
 
-For every bug fix, follow this sequence. Do not deviate. Do not ask the user for input mid-loop until the loop is green or until you have tried 5 distinct implementation approaches.
+For every bug fix, follow this sequence. Do not deviate. Do not ask the user for input mid-loop until the loop is green or until you have tried 5 distinct implementation approaches. The one exception is in step 6: a person tests your attempts and reports three times that nothing changed.
 
 1. **Reproduce** — write a failing test that captures the bug. Commit it on the working branch under a conventional-commit message like `test: reproduce <bug>`.
 2. **Confirm the test fails for the expected reason** — not a setup error, not a bootstrapping error, not a missing fixture. The failure message must describe the actual bug.
@@ -15,7 +15,8 @@ For every bug fix, follow this sequence. Do not deviate. Do not ask the user for
 4. **Run the specific test** via `Build/Scripts/runTests.sh -s unit -- --filter <TestName>` (or functional, as appropriate). Must pass.
    Check the test **count**, not the exit code: a `--filter` that matches nothing prints `No tests executed!` and exits 0, so a typo turns the red step green (see [test-runners.md](test-runners.md) § A `--filter` That Matches Nothing Exits 0).
 5. **Run the full suite** (`-s unit`, `-s functional`) and linters (`-s phpstan`, `-s cgl`). Must all pass.
-6. **If anything fails, iterate.** Do not report the fix as done. Try up to 5 distinct approaches before escalating.
+6. **If anything fails, iterate.** Do not report the fix as done. Try up to 5 distinct approaches before escalating, except in this case:
+   This number is for the work inside this loop, where a test tells you the result. When a person tests your attempts and reports three times that nothing changed, stop: say what is proven and what is not, and ask for the missing evidence.
 7. **Only then open the PR.** The PR description must include the name of the reproduction test and the one-line verification command.
 
 ## What the Evidence Establishes
