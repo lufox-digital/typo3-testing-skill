@@ -178,6 +178,9 @@ GET requests. `SCRIPT` below is its full path, and `DIR` is a directory outside 
    python3 SCRIPT diff DIR/before DIR/before2
    ```
 
+   `crawl` leaves out query strings: add an address such as `/index.php?id=2` to
+   `paths.txt` by hand before the first `snap`.
+
    The last command shows what differs without a rollout. It has to exit with 0. If
    it does not, it names the pages that change by themselves, 20 of them unless you
    pass `--show N`. Take these out of `paths.txt` and store the pages again. The last
