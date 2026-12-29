@@ -163,7 +163,7 @@ Pair the meta-package with the reusable GitHub Actions workflow:
 # .github/workflows/ci.yml
 jobs:
   ci:
-    uses: lufox-digital/typo3-ci-workflows/.github/workflows/ci.yml@<SHA>
+    uses: lufox-digital/typo3-ci-workflows/.github/workflows/ci.yml@main
     with:
       php-versions: '["8.2", "8.3", "8.4"]'
       typo3-versions: '["13", "14"]'
@@ -172,7 +172,13 @@ jobs:
       CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 ```
 
-Pin to a full 40-character SHA. Checkpoints TT-22, TT-23, TT-24, and TT-41 are
+In a repository of the same organisation (`lufox-digital`), call the reusable workflow
+at `@main`, never at a commit or a tag, so that a fix reaches every caller. A finding of
+CodeQL, zizmor or SonarCloud about `@main` on this line is dismissed as won't fix. An
+extension of another organisation pins the workflow to a full commit SHA, as it does with
+every action that it does not own.
+
+Checkpoints TT-22, TT-23, TT-24, and TT-41 are
 all satisfied by this single workflow call.
 
 ## Functional tests are OPT-IN — `run-functional-tests` defaults to `false`
@@ -228,7 +234,7 @@ the reusable workflow rather than trying to run both engines in one:
 
 ```yaml
   ci-functional-mariadb:
-    uses: lufox-digital/typo3-ci-workflows/.github/workflows/ci.yml@<SHA>  # pin to a commit SHA
+    uses: lufox-digital/typo3-ci-workflows/.github/workflows/ci.yml@main
     with:
       php-versions: '["8.4"]'
       typo3-versions: '["^14.3"]'
