@@ -20,7 +20,8 @@ Agent harness for the TYPO3 testing skill repository.
 │   └── scripts/                      # Skill helper scripts
 │       ├── setup-testing.sh          # Initialize test infrastructure
 │       ├── generate-test.sh          # Generate test file scaffolds
-│       └── validate-setup.sh         # Validate existing setup
+│       ├── validate-setup.sh         # Validate existing setup
+│       └── compare-pages.py          # Compare pages before and after a rollout
 ├── agents/                           # Agent definitions
 │   ├── test-generator.md             # Test generation agent
 │   └── coverage-analyzer.md          # Coverage analysis agent
@@ -43,11 +44,13 @@ Agent harness for the TYPO3 testing skill repository.
 No build system scripts defined in `composer.json`. This is a content-only skill repo.
 
 - `python3 tests/test_scripts.py` -- Behaviour tests for the scripts, hooks, TT-105 and TT-106 (needs `php`); CI runs it in `.github/workflows/tests.yml`
+- `python3 tests/test_compare_pages.py` -- Behaviour tests for `compare-pages.py` against a local web server
 
 Key skill scripts (run in the target extension root; paths are relative to `skills/typo3-testing/`):
 - `scripts/setup-testing.sh [-a]` -- Initialize testing infrastructure (`-a` adds the Codeception acceptance setup)
 - `scripts/generate-test.sh <Type> <Class>` -- Generate test file scaffold
 - `scripts/validate-setup.sh` -- Validate existing test setup
+- `scripts/compare-pages.py crawl|snap|diff` -- Compare the pages of a website before and after a rollout
 
 Test commands (run in target extension, not this repo):
 - `Build/Scripts/runTests.sh -s unit` -- Unit tests
