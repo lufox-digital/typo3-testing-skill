@@ -160,9 +160,9 @@ a test as coverage, name the defect it exists to catch and mutate exactly that.
 
 ### Change the helper and its call
 
-When a test covers a helper, change the body of the helper in one run and the call to it
-in another one. When only one of the two makes the test fail, the assertion stands at the
-wrong level: assert on what the consumer reads.
+A test of a helper alone does not show that the consumer calls it. Change the body of the
+helper in one run and the call to it in another one. When the changed call lets every test
+pass, add a test that asserts on what the consumer reads. The test of the helper stays.
 
 ### A cache does not show in a result
 
