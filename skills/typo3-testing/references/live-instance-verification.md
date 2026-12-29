@@ -30,11 +30,20 @@ in `e2e-testing.md` as a Playwright spec.
    rendered".
 4. **Read only on shared or production instances.** Creating records, scheduler
    tasks or users needs the human's go first, and the report says the database
-   is shared.
+   is shared. This also holds for every other production system: never find out
+   how a defect behaves by repeated writes. Read first, in this order: the
+   published source, the API documentation, the logs, a local instance. A public
+   `GET` often shows what was stored.
 5. **No password in the context.** A password typed through a browser tool
    lands in the transcript. Fill it from an environment variable inside a
    script, or log in by script and hand over only the session (a Playwright
    `storageState` file, a session cookie).
+
+6. **The real form of each thing.** Run every example of a demo or a document once
+   against the real dependency, and read the answer. Render a diagram from the text
+   in the file and look at the image, because a parser says nothing about the layout.
+   Focus, blur, portals and popovers need a real browser: a green jsdom test is no
+   proof for them.
 
 ## Which tool
 
@@ -72,6 +81,10 @@ as an empty flag list (chrome-devtools-mcp 1.10.1).
   the height you meant to capture, not with the viewport: a viewport screenshot
   is always exactly as tall as the viewport. The `typo3-docs` skill
   (`references/screenshots.md`) owns the screenshot rules.
+- **Sharp screenshots.** In headless Chromium, text at a scale of 1 can look doubled.
+  Set `deviceScaleFactor: 2`, start the browser with `--font-render-hinting=none`, and
+  run `await page.evaluate(() => document.fonts.ready)` before the picture. The image is
+  then twice as high and wide, so compare it with twice the height that you meant.
 - **Stored values without the edit form.** An edit link carries a token that
   expires, and the form is a write path. To read what a record holds, call
   `top.TYPO3.InfoWindow.showItem('<table>', <uid>)` from the top document (for

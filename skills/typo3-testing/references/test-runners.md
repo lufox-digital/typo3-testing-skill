@@ -485,6 +485,9 @@ run the static analyzer **after** the tests are written (test files are analyzed
 too). CI remains authoritative — treat the rsynced `.Build` as a local fast path,
 not a substitute for the CI matrix.
 
+This holds for every local result: CI decides, and a local run or DDEV is for finding the
+cause.
+
 ### A `.Build` also pins a PHP version, which can make one suite unrunnable
 
 Compatibility is not only about library versions. `composer install` writes

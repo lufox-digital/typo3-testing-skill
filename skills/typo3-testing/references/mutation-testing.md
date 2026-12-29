@@ -158,6 +158,30 @@ derivation:
 Both were found by building a mutation for a property rather than for a line. Before accepting
 a test as coverage, name the defect it exists to catch and mutate exactly that.
 
+### Change the helper and its call
+
+When a test covers a helper, change the body of the helper in one run and the call to it
+in another one. When only one of the two makes the test fail, the assertion stands at the
+wrong level: assert on what the consumer reads.
+
+### A cache does not show in a result
+
+A test of results passes with the cache removed. Count the computations with a test
+double: one for a repeated key, one more for a new key, and a new one after the cache was
+cleared. Then run two mutations: a wrong key, and no cache at all.
+
+### Several mutations in one script
+
+- Check that every search text occurs in the copy before the first write, and restore the
+  file in a `finally` block. A script that stops at its second mutation otherwise leaves
+  the first one in the code.
+- Give the copy a file name of its own for each run. `cp file dir/bak` copies into `bak`
+  when a directory of that name exists. Give each agent that works at the same time a
+  directory of its own.
+- In Python, switch the bytecode cache off (`PYTHONDONTWRITEBYTECODE=1`) and delete
+  `__pycache__` before and after. An old `.pyc` file can run the mutation again.
+- At the end, compare the checksum of each file with its copy, and run the full suite.
+
 ## Tools
 
 ### Infection (Recommended)

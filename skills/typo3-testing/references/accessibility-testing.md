@@ -237,6 +237,13 @@ const results = await new AxeBuilder({ page })
   .analyze();
 ```
 
+## A Fixture Carries the Real Classes
+
+A shared piece of HTML for tests needs the classes on which the style and the checks
+depend, not only the `data-*` attributes. Without its `--primary` class, a button has
+another color, and a contrast check says nothing about the real one. Add a test that
+compares the classes and attributes of the fixture with the template.
+
 ## Best Practices
 
 **Do:**

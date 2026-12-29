@@ -114,6 +114,15 @@ jq -r '(.packages + (."packages-dev" // []))[] | select(.name=="typo3/testing-fr
 
 All four values should agree on the target major. If you ran tests in the v13 worktree but claimed v14, the claim is false.
 
+## The First Case Is the Real Input
+
+Copy the call, the file or the message that caused the test into the first case. Do not
+rebuild it from memory. Generalize after that, and run the original once more when the
+suite is green.
+
+A control run must not share the condition that it controls for. A run "without
+`pipefail`" in a shell that has `set -o pipefail` already is no control.
+
 ## Prove the Test Can Fail — Name the Production Change
 
 Step 2 of the loop only works when the test is written first. When the code
@@ -139,6 +148,10 @@ Build/Scripts/runTests.sh -s unit -- --filter <TestName>   # MUST pass
 
 If you cannot name a change that breaks it, the test is decorative — delete it
 or move it to the level where the behaviour actually lives.
+
+Say in the pull request that you saw the test fail, and with which message. A sentence
+about what a test or its setup protects against needs the same proof: the change that
+produces this failure.
 
 **The failure mode this catches.** A fix moved a value from the wrong source to
 the right one in a service, and the accompanying test asserted that the
