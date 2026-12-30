@@ -95,7 +95,7 @@ Unit tests required (70%+ coverage). Functional tests required for DB operations
 ### Content Triggers
 
 - CI failures across TYPO3 versions → `ci-debugging.md`
-- Functional tests with TSFE context → `functional-testing.md`
+- Functional tests with TSFE context, a rework that must behave like the released code, an extension of one project with an ELTS version → `functional-testing.md`
 - Transaction rollback, process loss, competing requests or atomic audit writes → [crash-and-concurrency-testing.md](references/crash-and-concurrency-testing.md)
 - Mock failures across dependency versions → `mock-validity.md`
 - Image/extension tests, `Environment::initialize`, `NormalizedParams` TypeError, `backupGlobals` → `test-environment-guards.md`
