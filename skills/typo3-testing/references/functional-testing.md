@@ -95,7 +95,7 @@ Before a rework replaces code that is in use, run each new test on every state o
 |---|---|---|
 | passes | passes | This test shows no difference. |
 | passes | fails | The rework changed the behavior. Repair it, or let the owner confirm the change. |
-| fails | fails | First check that the message shows wrong behavior, and not a mistake in the test or in the setup. Wrong behavior is then an old fault: report it. It is not a part of the repair. |
+| fails | fails | Compare the messages of the two runs. A mistake in the test or in the setup: correct it and run again. The same wrong behavior in both: an old fault. Report it, it is not a part of the repair. Different wrong behavior: the rework changed the behavior, so do the same as for "passes, fails". |
 | fails | passes | The rework changed the behavior too. Check that the change is wanted. |
 
 - Let the test enter only at a place that both states have: a rendered page, an action of a backend module, the DataHandler, a public service. A test that creates a class which only one state has cannot run on the other.
@@ -109,7 +109,7 @@ An extension that only one project uses gets tested with the TYPO3 version that 
 1. Read the installed version in the project:
 
    ```bash
-   jq -r '.packages[] | select(.name == "typo3/cms-core") | .version' composer.lock
+   jq -r '(.packages + (."packages-dev" // []))[] | select(.name == "typo3/cms-core") | .version' composer.lock
    ```
 
 2. If Packagist does not offer that version, add the package source of the project to `repositories` in the `composer.json` that the pipeline uses. Give the login to the job as a secret (`COMPOSER_AUTH`), never in the file.
