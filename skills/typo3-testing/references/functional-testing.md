@@ -87,6 +87,43 @@ A passing functional run is not proof the tests ran. Three ways CI stays green w
 
 The through-line: **success reported ≠ behaviour proven.** Gate on a produced artifact (assertions, a non-empty clover), not on exit 0.
 
+## Rework: the Running Code Gives the Expected Value
+
+Before a rework replaces code that is in use, run each new test on every state of the code: on a copy of the released code, on the rework, and on the repair if one is needed. The run on the released code shows the expected value, so nobody has to guess it. The repair must pass each test that the released code passes, except where the owner confirmed the change. All runs use the same TYPO3 version and the same fixtures.
+
+| Released code | Rework | What it means |
+|---|---|---|
+| passes | passes | This test shows no difference. |
+| passes | fails | The rework changed the behavior. Repair it, or let the owner confirm the change. |
+| fails | fails | Compare the messages of the two runs. A mistake in the test or in the setup: correct it and run again. The same wrong behavior in both: an old fault. Report it, it is not a part of the repair. Different wrong behavior: the rework changed the behavior, so do the same as for "passes, fails". |
+| fails | passes | The rework changed the behavior too. Check that the change is wanted. |
+
+- Let the test enter only at a place that both states have: a rendered page, an action of a backend module, the DataHandler, a public service. A test that creates a class which only one state has cannot run on the other.
+- The released code can be wrong. If its value contradicts the manual, ask the owner before the test fixes that value.
+- Put the results of all runs into the pull request, and list every difference that stays. The person who releases the rework decides about these.
+
+## An Extension of One Project: Test With the Version of That Project
+
+An extension that only one project uses gets tested with the TYPO3 version that this project has installed, ELTS releases included. An ELTS release can have parameters, methods and exceptions that the last public release of the same major version does not have. A green pipeline on the public release then says little about the project. An extension for many projects keeps its matrix of supported versions.
+
+1. Read the installed version in the project:
+
+   ```bash
+   jq -r '(.packages + (."packages-dev" // []))[] | select(.name == "typo3/cms-core") | .version' composer.lock
+   ```
+
+2. If Packagist does not offer that version, add the package source of the project to `repositories` in the `composer.json` that the pipeline uses. Give the login to the job as a secret (`COMPOSER_AUTH`), never in the file.
+3. Let the job install exactly that version. In the commands, `$version` is the version from step 1. The other `typo3/cms-*` packages follow, because each of them requires the core in its own version:
+
+   ```bash
+   composer update --with "typo3/cms-core:$version"
+   composer show typo3/cms-core | grep '^versions'
+   ```
+
+   The second command prints the installed version, so that a wrong one is visible. Composer refuses a version with a known security advisory. In that case report it to the owner of the project, and test with the new version after the project is updated.
+
+A static analyzer reads the installed version. "Superfluous argument", "undefined method" and "exception is never thrown" are statements about that version only. Before you change code for such a finding, read the method in the version that the project runs. An argument that looks superfluous in the public release can be needed there, and its removal breaks the project while every check stays green.
+
 ## Test Database
 
 Functional tests use an isolated test database:
