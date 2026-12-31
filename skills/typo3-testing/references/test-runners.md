@@ -491,6 +491,29 @@ tests, assertions and skipped tests in its log. It also decides only for its own
 and versions. A green run on SQLite does not clear a failure on MariaDB, see the note on
 strict mode in [functional-testing.md](functional-testing.md#phpunit-xml-buildphpunitfunctionaltestsxml).
 
+### Run the lowest supported PHP once before a head counts as ready
+
+Read the lowest version from `require.php` in `composer.json` and run the suites
+on it. A newer PHP accepts syntax that the lowest one cannot parse: with
+`"php": "^8.2"`, `new Foo()->bar()` runs on 8.4 and is a parse error on 8.2.
+Case: a branch for 8.2 held such a line, and of all local runs only the one on 8.2
+found it. For `^8.2`:
+
+```bash
+Build/Scripts/runTests.sh -p 8.2 -s lint             # needs no dependencies
+Build/Scripts/runTests.sh -p 8.2 -s composerUpdate   # replaces .Build/vendor and composer.lock
+Build/Scripts/runTests.sh -p 8.2 -s unit
+Build/Scripts/runTests.sh -p 8.2 -s functional
+```
+
+Afterwards run `composerUpdate` again with the PHP version that you work with.
+
+Do this again after the last commit that changes PHP code, tests included. A run
+on an earlier head does not count. Code that reads a row and writes it later in the
+same transaction also needs a run on each server database that the extension
+supports, MariaDB 11.8 included, see
+[crash-and-concurrency-testing.md](crash-and-concurrency-testing.md#repeat-the-test-on-mariadb-118-and-on-postgresql).
+
 ### A `.Build` also pins a PHP version, which can make one suite unrunnable
 
 Compatibility is not only about library versions. `composer install` writes

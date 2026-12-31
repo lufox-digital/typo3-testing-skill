@@ -64,6 +64,81 @@ state over B's committed value. Check that locks remain owned until the actual
 outer commit, not merely a helper return or savepoint release. Avoid assertions
 based solely on call order or a lucky scheduler interleaving.
 
+### Repeat the test on MariaDB 11.8 and on PostgreSQL
+
+Code that reads a row and writes it later in the same transaction meets a
+different answer in each database when another request commits a change of that
+row in between:
+
+| Database and isolation level | Answer to the write of the first request |
+|---|---|
+| MariaDB from 11.6.2 on, for example 11.8, `REPEATABLE READ` (the default) | Error 1020, and the server rolls back the whole transaction, because `innodb_snapshot_isolation` is `ON` by default. |
+| MariaDB 10.11 and 11.4, MySQL, `REPEATABLE READ` (the default) | No error. A value computed from the earlier read replaces what the other request stored. |
+| PostgreSQL, `READ COMMITTED` (the default) | No error. A value computed from the earlier read replaces what the other request stored. |
+| PostgreSQL, `REPEATABLE READ` | SQLSTATE 40001. Roll back and repeat the whole transaction. A rollback to a savepoint keeps the old snapshot, so the write fails again. |
+| SQLite | It locks the whole database instead of rows, so it cannot show any of these answers. |
+
+At every isolation level, PostgreSQL rejects each further statement of the
+transaction after an error, until a rollback to a savepoint or of the whole
+transaction. `COMMIT` is the exception: it reports no error but rolls back. Code
+that catches the error and commits therefore loses its changes without a message,
+so assert the stored row.
+
+A green run on MariaDB 11.4 therefore says nothing about this conflict on 11.8.
+Run the test on each server database that the extension supports, and name the
+version, for example:
+
+```bash
+Build/Scripts/runTests.sh -s functional -d mariadb -i 11.8
+Build/Scripts/runTests.sh -s functional -d postgres -i 16
+```
+
+Skip the test on SQLite with `markTestSkipped()`. The group `not-sqlite` alone is
+not enough: of the suites in the `runTests.sh` of this skill, only
+`-s functional` leaves that group out.
+
+1. Let the code under test open its transaction on connection A and read the row
+   with a plain `SELECT`. Without this read there is no snapshot, and MariaDB
+   reports no conflict.
+2. Before that code writes, change the same row on connection B and commit, for
+   example from a DBAL middleware or from the test double of a service that the
+   code calls in between. Create B with `DriverManager::getConnection()`:
+   `ConnectionPool` returns the same object for the same connection name, so the
+   change would land inside the transaction of A. Two connections in one process
+   are enough for this order. Use two processes for the order in which B has to
+   wait for a lock of A, because a single process would wait for itself.
+3. Let the code write the row on connection A. Assert the stored row through a
+   fresh connection, and assert the result that the caller of the code gets.
+4. On MariaDB from 11.6.2 on, assert that `SELECT @@innodb_snapshot_isolation`
+   returns 1. With 0, the run does not test error 1020. On 10.11 and 11.4 the
+   default is 0, and the test looks for the lost change there.
+
+Doctrine DBAL 4.4 has no exception class for error 1020. It arrives as a
+`DriverException` with the code 1020, and a `catch (RetryableException)`, which
+handles a deadlock, misses it. DBAL also still counts the transaction as open
+after the server has ended it. Code that catches the error and goes on writes the
+rest outside the transaction, so let the error reach the place that repeats the
+whole transaction.
+
+To avoid the error, make `SELECT … FOR UPDATE` of the row the first read in every
+transaction that changes the row. A second locking read then waits. A plain
+`SELECT` does not wait, so a transaction that starts with one can still get the
+error on its later write. SQLite has no `FOR UPDATE`, and `forUpdate()` of the DBAL
+query builder throws an exception there, so leave the lock out on that platform.
+
+With this lock, the test in one process blocks itself: B waits for A, and A cannot
+go on. Change the test together with the fix. Run the same code as the second
+request B in a second process, so that B also reads the row with `FOR UPDATE`. Set a
+lock timeout on B that is longer than A needs to commit, for example 10 seconds, so
+that a defect ends the test instead of blocking it (`innodb_lock_wait_timeout` on
+MariaDB and MySQL, `lock_timeout` on PostgreSQL, which waits without a limit by
+default). Check that B waits, then let A commit. Assert that B then finishes and that
+the stored row contains both changes, for example a counter that both requests
+increased by one.
+
+Case: an extension with a green suite failed with error 1020 when a write met
+another access to the same row, and a renewed OAuth refresh token could be lost.
+
 ### Sweep the interleavings of a check followed by a write
 
 For code that reads rows, asks a remote service and then writes, one chosen
@@ -124,6 +199,7 @@ green model nor these tests provide a refinement proof of the PHP implementation
 
 ## Sources
 
+- [MariaDB `innodb_snapshot_isolation`: defaults per version, error 1020 and rollback](https://mariadb.com/docs/server/reference/sql-statements/transactions/set-transaction#innodb_snapshot_isolation)
 - [TYPO3 ConnectionPool and table mappings](https://api.typo3.org/main/classes/TYPO3-CMS-Core-Database-ConnectionPool.html)
 - [Doctrine DBAL transaction nesting](https://www.doctrine-project.org/projects/doctrine-dbal/en/4.3/reference/transactions.html#transaction-nesting)
 - [Python process termination and return codes](https://docs.python.org/3/library/subprocess.html#subprocess.Popen.kill)
