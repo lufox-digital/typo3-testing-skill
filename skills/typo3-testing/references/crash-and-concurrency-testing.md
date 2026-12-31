@@ -147,10 +147,10 @@ default). Check that B waits, then let A commit. Assert that B then finishes and
 the stored row contains both changes, for example a counter that both requests
 increased by one.
 
-On PostgreSQL with `REPEATABLE READ`, B does not finish: its snapshot is older than
-the commit of A, so its `SELECT … FOR UPDATE` ends with SQLSTATE 40001 as soon as A
-commits. The code of B then has to repeat its whole transaction. Assert there that it
-does, and only then that the stored row contains both changes.
+On PostgreSQL with `REPEATABLE READ`, the first transaction of B fails: its snapshot
+is older than the commit of A, so its `SELECT … FOR UPDATE` ends with SQLSTATE 40001
+as soon as A commits. Assert there that the code of B repeats its whole transaction and
+then finishes. After that, assert that the stored row contains both changes.
 
 Case: an extension with a green suite failed with error 1020 when a write met
 another access to the same row, and a renewed OAuth refresh token could be lost.

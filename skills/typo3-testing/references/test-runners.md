@@ -497,7 +497,15 @@ Read the lowest version from `require.php` in `composer.json` and run the suites
 on it. A newer PHP accepts syntax that the lowest one cannot parse: with
 `"php": "^8.2"`, `new Foo()->bar()` runs on 8.4 and is a parse error on 8.2.
 Case: a branch for 8.2 held such a line, and of all local runs only the one on 8.2
-found it. For `^8.2`:
+found it.
+
+First run `composer config platform.php`. It ends with an error when the setting does
+not exist. When it prints a version, Composer chooses the packages for that version and
+not for the one of `-p`. If that version is newer than the lowest one, copy
+`composer.json`, run `composer config --unset platform.php`, and put the copy back
+after the last suite.
+
+Then run the suites. For `^8.2`:
 
 ```bash
 Build/Scripts/runTests.sh -p 8.2 -s lint             # needs no dependencies
@@ -505,12 +513,6 @@ Build/Scripts/runTests.sh -p 8.2 -s composerUpdate   # replaces .Build/vendor an
 Build/Scripts/runTests.sh -p 8.2 -s unit
 Build/Scripts/runTests.sh -p 8.2 -s functional
 ```
-
-When `composer.json` sets `config.platform.php`, Composer chooses the packages for
-that version and not for the one of `-p`. `composer config platform.php` prints it,
-and ends with an error when it is not set. When it names a newer version than the
-lowest one, copy `composer.json`, run `composer config --unset platform.php` before
-`composerUpdate`, and put the copy back after the last suite.
 
 Afterwards run `composerUpdate` again with the PHP version that you work with.
 
