@@ -120,6 +120,17 @@ after the server has ended it. Code that catches the error and goes on writes th
 rest outside the transaction, so let the error reach the place that repeats the
 whole transaction.
 
+That place has to own the outermost transaction. Inside a nested
+`transactional()`, the server has removed the savepoint together with the
+transaction, and the attempt of DBAL to roll back to it fails. The caller then gets
+a `DriverException` with the code 1305, and 1020 is only in the chain of
+`getPrevious()`. The connection keeps its nesting level, so each further
+transaction on it fails with 1305 too. The place that repeats therefore searches
+the whole chain for 1020, calls `close()` on the connection, and then repeats the
+outermost transaction: DBAL connects again by itself. Measured with DBAL 4.4.5 and
+MariaDB 11.8.10. Test this case as well when the code can run inside a transaction
+of its caller.
+
 To avoid the error, make `SELECT … FOR UPDATE` of the row the first read in every
 transaction that changes the row. A second locking read then waits. A plain
 `SELECT` does not wait, so a transaction that starts with one can still get the
@@ -135,6 +146,11 @@ MariaDB and MySQL, `lock_timeout` on PostgreSQL, which waits without a limit by
 default). Check that B waits, then let A commit. Assert that B then finishes and that
 the stored row contains both changes, for example a counter that both requests
 increased by one.
+
+On PostgreSQL with `REPEATABLE READ`, B does not finish: its snapshot is older than
+the commit of A, so its `SELECT … FOR UPDATE` ends with SQLSTATE 40001 as soon as A
+commits. The code of B then has to repeat its whole transaction. Assert there that it
+does, and only then that the stored row contains both changes.
 
 Case: an extension with a green suite failed with error 1020 when a write met
 another access to the same row, and a renewed OAuth refresh token could be lost.

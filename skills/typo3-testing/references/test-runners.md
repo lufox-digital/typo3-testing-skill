@@ -506,6 +506,12 @@ Build/Scripts/runTests.sh -p 8.2 -s unit
 Build/Scripts/runTests.sh -p 8.2 -s functional
 ```
 
+When `composer.json` sets `config.platform.php`, Composer chooses the packages for
+that version and not for the one of `-p`. `composer config platform.php` prints it,
+and ends with an error when it is not set. When it names a newer version than the
+lowest one, copy `composer.json`, run `composer config --unset platform.php` before
+`composerUpdate`, and put the copy back after the last suite.
+
 Afterwards run `composerUpdate` again with the PHP version that you work with.
 
 Do this again after the last commit that changes PHP code, tests included. A run
