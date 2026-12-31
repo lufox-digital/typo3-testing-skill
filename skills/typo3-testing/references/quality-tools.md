@@ -365,7 +365,6 @@ Create `rector.php`:
 declare(strict_types=1);
 
 use Rector\Config\RectorConfig;
-use Rector\Set\ValueObject\LevelSetList;
 use Rector\Set\ValueObject\SetList;
 use Ssch\TYPO3Rector\Set\Typo3SetList;
 
@@ -377,9 +376,8 @@ return RectorConfig::configure()
     ->withSkip([
         __DIR__ . '/Tests/Acceptance/_output',
     ])
-    ->withPhpSets(php82: true)
+    ->withPhpSets(php82: true) // LevelSetList::UP_TO_PHP_* is empty from Rector 2.9.7 on
     ->withSets([
-        LevelSetList::UP_TO_PHP_82,
         SetList::CODE_QUALITY,
         SetList::DEAD_CODE,
         SetList::TYPE_DECLARATION,

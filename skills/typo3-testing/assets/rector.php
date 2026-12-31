@@ -10,7 +10,7 @@ declare(strict_types=1);
  *
  * CUSTOMIZATION REQUIRED:
  * - Adjust paths for your extension structure
- * - Update phpVersion() to match your minimum PHP requirement
+ * - Update withPhpVersion() and withPhpSets() to match your minimum PHP requirement
  * - Update TYPO3 level set to match your minimum TYPO3 version
  */
 
@@ -21,56 +21,57 @@ use Rector\DeadCode\Rector\ClassMethod\RemoveUselessParamTagRector;
 use Rector\DeadCode\Rector\ClassMethod\RemoveUselessReturnTagRector;
 use Rector\DeadCode\Rector\Property\RemoveUselessVarTagRector;
 use Rector\Php80\Rector\Class_\ClassPropertyAssignToConstructorPromotionRector;
-use Rector\Set\ValueObject\LevelSetList;
 use Rector\Set\ValueObject\SetList;
+use Rector\ValueObject\PhpVersion;
+use Ssch\TYPO3Rector\Notifications\Christmas2026;
 use Ssch\TYPO3Rector\Set\Typo3LevelSetList;
 
-return static function (RectorConfig $rectorConfig): void {
+return RectorConfig::configure()
     // Paths to process
-    $rectorConfig->paths([
+    ->withPaths([
         __DIR__ . '/Classes',
         __DIR__ . '/Configuration',
         __DIR__ . '/Tests',
-    ]);
-
-    // Paths to skip
-    $rectorConfig->skip([
-        __DIR__ . '/ext_emconf.php',
-        __DIR__ . '/.Build',
-    ]);
+    ])
 
     // PHPStan configuration for better type inference
-    // $rectorConfig->phpstanConfig(__DIR__ . '/phpstan.neon');
+    // ->withPHPStanConfigs([__DIR__ . '/phpstan.neon'])
 
-    // Target PHP version (80200 = PHP 8.2, 80300 = PHP 8.3, etc.)
-    $rectorConfig->phpVersion(80200);
+    // Target PHP version: no rule adds syntax that needs a newer PHP
+    ->withPhpVersion(PhpVersion::PHP_82)
+
+    // PHP version migration (adjust to your minimum PHP version).
+    // Not LevelSetList::UP_TO_PHP_*: these sets are empty from Rector 2.9.7 on.
+    ->withPhpSets(php82: true)
 
     // Import and organize use statements
-    $rectorConfig->importNames();
-    $rectorConfig->removeUnusedImports();
+    ->withImportNames(removeUnusedImports: true)
 
     // Define rule sets to apply
-    $rectorConfig->sets([
+    ->withSets([
         // Code quality improvements
         SetList::CODE_QUALITY,
         SetList::CODING_STYLE,
         SetList::DEAD_CODE,
-        SetList::EARLY_RETURN,
-        SetList::INSTANCEOF,
         SetList::PRIVATIZATION,
-        SetList::STRICT_BOOLEANS,
         SetList::TYPE_DECLARATION,
-
-        // PHP version migration (adjust to your minimum PHP version)
-        LevelSetList::UP_TO_PHP_82,
 
         // TYPO3 version migration (adjust to your minimum TYPO3 version)
         // Options: UP_TO_TYPO3_12, UP_TO_TYPO3_13
         Typo3LevelSetList::UP_TO_TYPO3_13,
-    ]);
+    ])
 
-    // Skip rules that may cause issues or conflicts with coding style
-    $rectorConfig->skip([
+    ->withSkip([
+        // Paths to skip
+        __DIR__ . '/ext_emconf.php',
+        __DIR__ . '/.Build',
+
+        // Not a migration: prints a donation notice and ends the run with exit code 1
+        // (ssch/typo3-rector 2.16.0 and 3.19.0)
+        Christmas2026::class,
+
+        // Rules that may cause issues or conflict with the coding style
+
         // Exception naming can be intentional
         CatchExceptionNameMatchingTypeRector::class,
 
@@ -85,4 +86,3 @@ return static function (RectorConfig $rectorConfig): void {
         // Private method parameters may be intentionally unused for interface compatibility
         RemoveUnusedPrivateMethodParameterRector::class,
     ]);
-};
