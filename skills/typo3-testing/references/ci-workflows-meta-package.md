@@ -111,7 +111,7 @@ Replace individual dev dependencies:
 }
 ```
 
-## composer install in a Git Worktree
+## composer install in a Git Worktree or in a Copy Without .git
 
 On the host, use a plain `composer install`. `captainhook/hook-installer` 1.0.5 or later, which the
 meta-package requires, skips the hook installation in a worktree and exits 0. In a container,
@@ -122,6 +122,13 @@ Before 1.0.5 the plugin aborted with `invalid .git path` in a worktree of a bare
 repository. Upgrade it. Where that is not possible, `CAPTAINHOOK_DISABLE=true composer
 install` switches off only this plugin. `composer install --no-plugins` is the last
 resort: it also skips `phpstan/extension-installer` and the TYPO3 installers.
+
+In a copy without `.git`, for example a copied source tree in a container, set
+`CAPTAINHOOK_DISABLE=true` too. Otherwise 1.0.5 ends Composer with
+`git directory not found` and exit code 1, and the plugins behind it do not run: the packages
+are there, but PHPStan stops with `Unexpected item 'parameters › ergebnis'` or works without
+its extensions. When a directory above the copy is a plain clone and the copy has a CaptainHook
+configuration, the plugin installs the hooks in that clone.
 
 ## Build/phpstan.no-plugins.neon Pattern
 
