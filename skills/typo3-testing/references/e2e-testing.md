@@ -1191,8 +1191,9 @@ job. A fixed wait guesses when that state starts and ends. Let the server say bo
    before the next test starts. The end of the request does not show this: a web server
    can close a request at its own time limit while PHP goes on and still holds the lock.
 
-Give the markers a name that is unique to the test run, or remove both before the request
-starts. Otherwise the test finds those of an earlier run and goes on at once.
+Give the markers a name that is unique to the request, for example a random value that the
+request carries. Otherwise the test finds those of an earlier run, of a retry or of a
+parallel test, and goes on at once.
 
 ### More Than One Browser Engine
 

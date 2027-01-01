@@ -137,7 +137,8 @@ Values that change with each request or each deployment, such as a nonce or the 
 of a CSS file, break the comparison by bytes. Then use the script `compare-pages.py` of this
 skill (`snap` before and after, then `diff`), which removes them. Its exit code 0 covers
 status, text and links only. So its result also has to say `0 with other markup only`, or you
-compare the stored files of each page that it lists.
+compare the stored files of each page that it lists. It lists 20 pages by default: set
+`--show` to the number of pages.
 
 ## When a Step Fails
 
