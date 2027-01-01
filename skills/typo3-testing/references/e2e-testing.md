@@ -1180,6 +1180,43 @@ Cancel. The list must then hold one entry, otherwise the test proves nothing.
 
 A filter for the result belongs into a test that waits for a success.
 
+### Wait for a State on the Server
+
+Some tests need a state that only the server has: a held lock, a slow answer, a running
+job. A fixed wait guesses when that state starts and ends. Let the server say both:
+
+1. The helper that creates the state writes a marker when it is there, for example a
+   file that the test can request. The test goes on when the marker exists.
+2. The helper writes a second marker when the state is over, and the test waits for it
+   before the next test starts. The end of the request does not show this: a web server
+   can close a request at its own time limit while PHP goes on and still holds the lock.
+
+Give the markers a name that is unique to the test run, or remove both before the request
+starts. Otherwise the test finds those of an earlier run and goes on at once.
+
+### More Than One Browser Engine
+
+A test that is green in Chromium can fail in Firefox and WebKit, because the engines
+differ in what they request and report. Measured with Playwright 1.66.1 (Chromium 161,
+Firefox 162, WebKit 27.2):
+
+| Case | Chromium | Firefox | WebKit |
+|---|---|---|---|
+| `src` of a loaded image set to the same address | no request | no request | no request |
+| The same with a new fragment (`#1`) | no request | request | no request |
+| The same with a new query string (`?r=1`) | request | request | request |
+| `src` of a failed image set to the same address | request | request | request |
+| `responseStatus` of an entry from `performance.getEntriesByType('resource')` | the status | the status | `undefined` |
+| Images and scripts of a document that `route.fulfill()` answered, site on a private address over HTTP | blocked | loaded | loaded |
+
+- To make an image load again, change its query string. To read a status, use
+  `page.on('response')` of Playwright, which works in all three.
+- The last row is the usual setup with containers: the site has an address such as
+  `http://172.18.0.5`. Chromium then refuses the requests of the page with a CORS message
+  in the console. On `127.0.0.1` it loads them. So let TYPO3 send a page that needs its
+  own headers, for example a Content Security Policy, and do not build it with
+  `route.fulfill()`.
+
 ### AJAX Timeout and Error Handling
 
 ```typescript

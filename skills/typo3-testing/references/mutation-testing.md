@@ -88,7 +88,9 @@ Five traps make this check lie:
 - **Read the failure, not just the exit code.** In an environment with pre-existing failures
   (a missing `gd`/`imagick` extension makes unrelated tests error), a non-zero exit proves
   nothing on its own. Scope the run with `--filter`, or compare the failing-test set against
-  the baseline.
+  the baseline. A browser test that starts before its TYPO3 instance exists is red with every
+  mutation. So let the script stop when step 1, the unchanged code, is not green in the same
+  environment.
 - **A mutation that does not compile is not a caught defect.** The trap above assumes the
   mutated file still parses. When the edit breaks syntax — a dropped semicolon, an unmatched
   brace, a wrong indent in a Python or YAML fixture — the runner exits non-zero at *load*

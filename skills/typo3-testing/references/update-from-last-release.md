@@ -34,6 +34,7 @@ request.
 - [Why the Old Container Stays](#why-the-old-container-stays)
 - [The Test](#the-test)
 - [Prove That the Old Container Was in Use](#prove-that-the-old-container-was-in-use)
+- [Show That the Pages Stay the Same](#show-that-the-pages-stay-the-same)
 - [When a Step Fails](#when-a-step-fails)
 
 ## Why the Old Container Stays
@@ -116,6 +117,27 @@ test -s "${TMPDIR:-/tmp}/di.before" \
 
 A difference, or no container file at all, makes step 2 invalid: find what changed
 `PackageStates.php` or emptied the cache, and start again from step 1.
+
+## Show That the Pages Stay the Same
+
+A release that adds a setting changes nothing for a site that does not use it. Show it in
+the same test run, and the release notes can say it. After step 1, save the page, the files
+that the extension writes, and their modification times (`stat -c '%n %Y'`). Run
+`cache:flush` after each change of the setting, before you save the page again: a page from
+the page cache shows the old setting. Then compare:
+
+- after step 3 with the new setting **absent**: every page has to be the same, byte by
+  byte (`cmp`), and no generated file may have a new content or a new modification time;
+- with the setting **off**: the same result as absent;
+- with the setting **on**: only the difference that the release notes name;
+- after step 4, the way back: the page of the old release again, and no error from a
+  file or a setting that the new release left behind.
+
+Values that change with each request or each deployment, such as a nonce or the timestamp
+of a CSS file, break the comparison by bytes. Then use the script `compare-pages.py` of this
+skill (`snap` before and after, then `diff`), which removes them. Its exit code 0 covers
+status, text and links only. So its result also has to say `0 with other markup only`, or you
+compare the stored files of each page that it lists.
 
 ## When a Step Fails
 
